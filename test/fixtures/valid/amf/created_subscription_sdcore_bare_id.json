@@ -1,0 +1,13 @@
+{
+  "subscription": {
+    "eventList": [
+      {
+        "type": "CONNECTIVITY_STATE_REPORT"
+      }
+    ],
+    "eventNotifyUri": "https://nwdaf:29520/nnwdaf-callback/v1/amf-events/a1",
+    "notifyCorrelationId": "a1",
+    "nfId": "3fa1c2d4-5b6e-4f70-8a91-b2c3d4e5f601"
+  },
+  "subscriptionId": "1"
+}

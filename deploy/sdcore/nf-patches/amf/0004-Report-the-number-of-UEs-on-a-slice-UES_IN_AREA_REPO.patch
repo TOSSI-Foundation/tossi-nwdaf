@@ -1,0 +1,431 @@
+From 9dbcedb778802d1fd39f4a67e2b3b3bfe705bbad Mon Sep 17 00:00:00 2001
+From: Mragank Gautam <mragankgautam17@gmail.com>
+Date: Fri, 30 Oct 2026 07:03:28 +0000
+Subject: [PATCH 4/4] Report the number of UEs on a slice (UES_IN_AREA_REPORT)
+
+An any-UE Namf_EventExposure subscription to UES_IN_AREA_REPORT with one
+S-NSSAI area (AmfEventArea sNssai) now gets the number of UEs registered
+with that S-NSSAI in their Allowed NSSAI: in the immediate report, and
+then in a notification whenever the number changes. The reports carry
+numberOfUes and the area and no UE identity (TS 29.518 Table
+6.2.6.2.5-1 NOTE 1); before, the immediate report was one per-UE report
+with its SUPI. Other areas, and single-UE subscriptions, are refused
+with 400 MANDATORY_IE_INCORRECT.
+---
+ producer/event_exposure.go   |  10 +-
+ producer/event_notify.go     |  22 ++++-
+ producer/ues_in_area.go      | 179 +++++++++++++++++++++++++++++++++++
+ producer/ues_in_area_test.go | 126 ++++++++++++++++++++++++
+ 4 files changed, 331 insertions(+), 6 deletions(-)
+ create mode 100644 producer/ues_in_area.go
+ create mode 100644 producer/ues_in_area_test.go
+
+diff --git a/producer/event_exposure.go b/producer/event_exposure.go
+index 4b24e65..7d55447 100644
+--- a/producer/event_exposure.go
++++ b/producer/event_exposure.go
+@@ -98,10 +98,15 @@ func CreateAMFEventSubscriptionProcedure(createEventSubscription models.AmfCreat
+ 		problemDetails := utils.ProblemDetailsWithCause("Event list empty", http.StatusBadRequest, "Event list is empty", utils.CauseSubscriptionEventlistEmpty)
+ 		return nil, problemDetails
+ 	}
++	if problemDetails := uesInAreaProblem(subscription); problemDetails != nil {
++		return nil, problemDetails
++	}
+ 
+ 	for _, events := range subscription.EventList {
+-		immediateFlags = append(immediateFlags, events.GetImmediateFlag())
+-		if events.GetImmediateFlag() {
++		// UES_IN_AREA_REPORT is reported for the subscription, not per UE (ues_in_area.go).
++		perUe := events.GetImmediateFlag() && events.Type != models.AMFEVENTTYPE_UES_IN_AREA_REPORT
++		immediateFlags = append(immediateFlags, perUe)
++		if perUe {
+ 			isImmediate = true
+ 		}
+ 	}
+@@ -209,6 +214,7 @@ func CreateAMFEventSubscriptionProcedure(createEventSubscription models.AmfCreat
+ 			ue.DeleteEventSubscription(newSubscriptionID)
+ 		}
+ 	}
++	reportlist = append(reportlist, uesInAreaImmediate(subscription, time.Now().UTC())...)
+ 	if len(reportlist) > 0 {
+ 		createdEventSubscription.ReportList = reportlist
+ 		// delete subscription
+diff --git a/producer/event_notify.go b/producer/event_notify.go
+index 278d2c1..5dfc6c0 100644
+--- a/producer/event_notify.go
++++ b/producer/event_notify.go
+@@ -8,6 +8,7 @@ import (
+ 	"encoding/json"
+ 	"net/http"
+ 	"slices"
++	"strconv"
+ 	"strings"
+ 	"sync"
+ 	"time"
+@@ -20,8 +21,9 @@ import (
+ 
+ // Namf_EventExposure Notify (TS 29.518 §5.3.2.4) for the events the AMF raises on a UE state
+ // change: REGISTRATION_STATE_REPORT whenever a UE's RM state is set, CONNECTIVITY_STATE_REPORT
+-// when its N2 connection comes or goes. Other event types are still reported only immediately,
+-// in the create response.
++// when its N2 connection comes or goes, and UES_IN_AREA_REPORT for an S-NSSAI area when the number
++// of UEs on the slice changes (ues_in_area.go). Other event types are still reported only
++// immediately, in the create response.
+ //
+ // The reports are built from the AMF's subscription, not from the copies the UEs carry: those
+ // exist only for the UEs present at creation, and a UE restored from the database carries the
+@@ -142,8 +144,12 @@ func (n *eventNotifier) created(id string, subscription *context.AMFContextEvent
+ 	}
+ 	for _, report := range immediate {
+ 		key := report.GetSupi() + "|" + string(report.Type)
++		reported := reportedState(report)
++		if report.Type == models.AMFEVENTTYPE_UES_IN_AREA_REPORT && len(report.AreaList) == 1 && report.AreaList[0].SNssai != nil {
++			key, reported = uesInAreaKey(*report.AreaList[0].SNssai), strconv.Itoa(int(report.GetNumberOfUes()))
++		}
+ 		if _, raised := state.sent[key]; !raised {
+-			state.sent[key] = reportedState(report)
++			state.sent[key] = reported
+ 		}
+ 		state.count[key]++
+ 	}
+@@ -174,7 +180,12 @@ func reportUeEvent(ue *context.AmfUe, eventType models.AmfEventType) {
+ 	notifier.mu.Lock()
+ 	context.AMF_Self().EventSubscriptions.Range(func(key, value any) bool {
+ 		id, subscription := key.(string), value.(*context.AMFContextEventSubscription)
+-		if notifier.raise(ue, supi, eventType, id, subscription, now) {
++		done := notifier.raise(ue, supi, eventType, id, subscription, now)
++		// A registration change can change the number of UEs on a slice (ues_in_area.go).
++		if eventType == models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT && notifier.raiseUesInArea(id, subscription, now) {
++			done = true
++		}
++		if done {
+ 			finished = append(finished, ended{id, subscription})
+ 		}
+ 		return true
+@@ -338,6 +349,9 @@ func (n *eventNotifier) prune(now time.Time) {
+ 	})
+ 	for _, state := range n.subscriptions {
+ 		for key := range state.sent {
++			if strings.HasPrefix(key, uesInAreaKeyPrefix) {
++				continue // the subscription's, not a UE's
++			}
+ 			if supi, _, _ := strings.Cut(key, "|"); !pooled[supi] {
+ 				delete(state.sent, key)
+ 				delete(state.count, key)
+diff --git a/producer/ues_in_area.go b/producer/ues_in_area.go
+new file mode 100644
+index 0000000..997d513
+--- /dev/null
++++ b/producer/ues_in_area.go
+@@ -0,0 +1,179 @@
++// SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
++// SPDX-License-Identifier: Apache-2.0
++
++package producer
++
++import (
++	"fmt"
++	"net/http"
++	"strconv"
++	"strings"
++	"time"
++
++	"github.com/omec-project/amf/context"
++	"github.com/omec-project/amf/logger"
++	"github.com/omec-project/openapi/v2/models"
++	"github.com/omec-project/openapi/v2/utils"
++)
++
++// UES_IN_AREA_REPORT for an S-NSSAI area: the number of UEs served by the AMF on a network slice
++// (TS 23.288 Table 6.3.2-1, "Number of UEs served by the AMF ... per S-NSSAI"; TS 29.518 Table
++// 6.2.6.2.16-1 sNssai). The area is an AmfEventArea with only sNssai; the number is that of the UEs
++// registered on an access whose Allowed NSSAI for that access holds the S-NSSAI. Reports carry
++// numberOfUes and the area, and never a UE identity (Table 6.2.6.2.5-1 NOTE 1).
++//
++// Served for any UE only. The immediate report gives the number at creation; then a report is
++// sent whenever the number changes (a UE registers or deregisters), under the subscription's
++// maxReports and expiry like the other events. PERIODIC reporting is not implemented, as for the
++// other events. Areas of other kinds (TAIs, presence reporting areas, LADN) are not served.
++
++// uesInAreaKeyPrefix marks, in a subscription's sent and count maps, the entries of
++// UES_IN_AREA_REPORT, which belong to the subscription rather than to a UE.
++const uesInAreaKeyPrefix = "ues-in-area|"
++
++// sliceArea returns the S-NSSAI of a UES_IN_AREA_REPORT event's area, if the event has exactly one
++// area and it is an S-NSSAI only.
++func sliceArea(event models.AmfEvent) (models.AmfEventArea, models.Snssai, bool) {
++	if len(event.AreaList) != 1 {
++		return models.AmfEventArea{}, models.Snssai{}, false
++	}
++	area := event.AreaList[0]
++	if area.SNssai == nil || area.PresenceInfo != nil || area.LadnInfo != nil || area.NsiId != nil {
++		return models.AmfEventArea{}, models.Snssai{}, false
++	}
++	return area, *area.SNssai, true
++}
++
++// uesInAreaProblem checks the UES_IN_AREA_REPORT events of a subscription: 400
++// MANDATORY_IE_INCORRECT unless it is for any UE and each such event has one S-NSSAI area.
++func uesInAreaProblem(subscription models.AmfEventSubscription) *models.ProblemDetails {
++	for i, event := range subscription.EventList {
++		if event.Type != models.AMFEVENTTYPE_UES_IN_AREA_REPORT {
++			continue
++		}
++		if !subscription.GetAnyUE() {
++			return utils.ProblemDetailsWithCause("Mandatory IE incorrect", http.StatusBadRequest,
++				"UES_IN_AREA_REPORT is served for any UE only", utils.CauseMandatoryIeIncorrect)
++		}
++		if _, _, ok := sliceArea(event); !ok {
++			return utils.ProblemDetailsWithCause("Mandatory IE incorrect", http.StatusBadRequest,
++				fmt.Sprintf("eventList[%d]: UES_IN_AREA_REPORT is served for one area that is an S-NSSAI only", i),
++				utils.CauseMandatoryIeIncorrect)
++		}
++	}
++	return nil
++}
++
++// sliceUes counts the UEs registered on an access whose Allowed NSSAI for it holds slice.
++func sliceUes(slice models.Snssai) int32 {
++	var n int32
++	context.AMF_Self().UePool.Range(func(_, value any) bool {
++		ue := value.(*context.AmfUe)
++		for access, state := range ue.State {
++			if state != nil && state.Is(context.Registered) && ue.InAllowedNssai(slice, access) {
++				n++
++				break
++			}
++		}
++		return true
++	})
++	return n
++}
++
++// uesInAreaKey is the sent/count key of the event for slice.
++func uesInAreaKey(slice models.Snssai) string {
++	return uesInAreaKeyPrefix + strconv.Itoa(int(slice.Sst)) + "-" + strings.ToLower(slice.GetSd())
++}
++
++// uesInAreaReport is a report of n UEs in area at the given time, active.
++func uesInAreaReport(area models.AmfEventArea, n int32, at time.Time) models.AmfEventReport {
++	report := models.AmfEventReport{
++		Type: models.AMFEVENTTYPE_UES_IN_AREA_REPORT, TimeStamp: at,
++		State: models.AmfEventState{Active: true}, AreaList: []models.AmfEventArea{area},
++	}
++	report.SetAnyUe(true)
++	report.SetNumberOfUes(n)
++	return report
++}
++
++// uesInAreaImmediate is the immediate report of each UES_IN_AREA_REPORT event with immediateFlag.
++func uesInAreaImmediate(subscription models.AmfEventSubscription, at time.Time) []models.AmfEventReport {
++	var out []models.AmfEventReport
++	for _, event := range subscription.EventList {
++		if event.Type != models.AMFEVENTTYPE_UES_IN_AREA_REPORT || !event.GetImmediateFlag() {
++			continue
++		}
++		area, slice, ok := sliceArea(event)
++		if !ok {
++			continue
++		}
++		report := uesInAreaReport(area, sliceUes(slice), at)
++		if mode := subscription.Options; mode == nil || mode.Trigger == models.AMFEVENTTRIGGER_ONE_TIME {
++			report.State.SetActive(false)
++		}
++		out = append(out, report)
++	}
++	return out
++}
++
++// raiseUesInArea queues a report for each UES_IN_AREA_REPORT event of the subscription whose
++// number changed since it was last sent, and says whether the subscription has expired. n.mu is
++// held.
++func (n *eventNotifier) raiseUesInArea(id string, subscription *context.AMFContextEventSubscription, now time.Time) (expired bool) {
++	eventSubscription := subscription.EventSubscription
++	if !subscription.IsAnyUe {
++		return false
++	}
++	var events []models.AmfEvent
++	for _, event := range eventSubscription.EventList {
++		if event.Type == models.AMFEVENTTYPE_UES_IN_AREA_REPORT {
++			events = append(events, event)
++		}
++	}
++	if len(events) == 0 {
++		return false
++	}
++	if subscription.Expiry != nil && !now.Before(*subscription.Expiry) {
++		return true
++	}
++	state := n.subscriptions[id]
++	if state == nil || state.subscription != subscription {
++		var maxReports *int32
++		if eventSubscription.Options != nil {
++			maxReports = eventSubscription.Options.MaxReports
++		}
++		state = n.newSubscriptionNotifier(id, subscription, maxReports)
++	}
++	if state.periodic {
++		return false
++	}
++	for _, event := range events {
++		area, slice, ok := sliceArea(event)
++		if !ok {
++			continue
++		}
++		key := uesInAreaKey(slice)
++		number := sliceUes(slice)
++		reported := strconv.Itoa(int(number))
++		if state.sent[key] == reported || (state.limit > 0 && state.count[key] >= state.limit) {
++			continue
++		}
++		report := uesInAreaReport(area, number, now)
++		if subscription.Expiry != nil {
++			report.State.SetRemainDuration(int32(subscription.Expiry.Sub(now).Seconds()))
++		}
++		if state.limit > 0 {
++			report.State.SetRemainReports(state.limit - state.count[key] - 1)
++		}
++		notification := models.AmfEventNotification{ReportList: []models.AmfEventReport{report}}
++		notification.SetNotifyCorrelationId(eventSubscription.GetNotifyCorrelationId())
++		select {
++		case state.queue <- notification:
++			state.sent[key] = reported
++			state.count[key]++
++		default:
++			logger.EeLog.Warnf("event notification queue of subscription %s full, UES_IN_AREA_REPORT dropped", id)
++		}
++	}
++	return false
++}
+diff --git a/producer/ues_in_area_test.go b/producer/ues_in_area_test.go
+new file mode 100644
+index 0000000..9a8cddc
+--- /dev/null
++++ b/producer/ues_in_area_test.go
+@@ -0,0 +1,126 @@
++// SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
++// SPDX-License-Identifier: Apache-2.0
++
++package producer
++
++import (
++	"net/http"
++	"testing"
++
++	"github.com/omec-project/amf/context"
++	"github.com/omec-project/openapi/v2/models"
++)
++
++// Synthetic slices: the one subscribed to and another.
++var (
++	sliceA = models.Snssai{Sst: 1, Sd: strPtr("010203")}
++	sliceB = models.Snssai{Sst: 1, Sd: strPtr("0a0b0c")}
++)
++
++func strPtr(s string) *string { return &s }
++
++// sliceUe is a pooled UE whose 3GPP Allowed NSSAI is slices.
++func sliceUe(t *testing.T, supi string, slices ...models.Snssai) *context.AmfUe {
++	t.Helper()
++	ue := pooledUe(t, supi)
++	for _, s := range slices {
++		ue.AllowedNssai[models.ACCESSTYPE__3_GPP_ACCESS] = append(ue.AllowedNssai[models.ACCESSTYPE__3_GPP_ACCESS],
++			models.AllowedSnssai{AllowedSnssai: s})
++	}
++	return ue
++}
++
++// uesInAreaSubscription is an any-UE UES_IN_AREA_REPORT subscription for the area of slice, with
++// an immediate report.
++func uesInAreaSubscription(sink *notifySink, corr string, areas ...models.AmfEventArea) models.AmfEventSubscription {
++	event := models.AmfEvent{Type: models.AMFEVENTTYPE_UES_IN_AREA_REPORT, AreaList: areas}
++	event.SetImmediateFlag(true)
++	s := models.AmfEventSubscription{
++		EventList:           []models.AmfEvent{event},
++		EventNotifyUri:      sink.srv.URL + "/nnwdaf-callback/v1/amf-events/" + corr,
++		NotifyCorrelationId: corr,
++		NfId:                consumerNfID,
++		Options:             models.NewAmfEventMode(models.AMFEVENTTRIGGER_CONTINUOUS),
++	}
++	s.SetAnyUE(true)
++	return s
++}
++
++// checkCount: one UES_IN_AREA_REPORT with numberOfUes want, the subscribed area, and no UE identity
++// (TS 29.518 Table 6.2.6.2.5-1 NOTE 1).
++func checkCount(t *testing.T, what string, reports []models.AmfEventReport, want int32) {
++	t.Helper()
++	if len(reports) != 1 {
++		t.Fatalf("%s: %d reports, want 1: %+v", what, len(reports), reports)
++	}
++	r := reports[0]
++	if r.Type != models.AMFEVENTTYPE_UES_IN_AREA_REPORT || r.NumberOfUes == nil || *r.NumberOfUes != want {
++		t.Errorf("%s: %s numberOfUes %v, want %d", what, r.Type, r.NumberOfUes, want)
++	}
++	if r.Supi != nil || r.Gpsi != nil || r.Pei != nil || len(r.UeIdExt) > 0 {
++		t.Errorf("%s: a UE identity in the report: %+v", what, r)
++	}
++	if !r.GetAnyUe() || len(r.AreaList) != 1 || r.AreaList[0].SNssai == nil || r.AreaList[0].SNssai.GetSd() != "010203" {
++		t.Errorf("%s: anyUe %t areaList %+v, want the subscribed S-NSSAI area", what, r.GetAnyUe(), r.AreaList)
++	}
++}
++
++// TestUesInAreaPerSlice: the number of UEs registered with an S-NSSAI in their Allowed NSSAI, in
++// the immediate report and then on every change of that number; changes of UEs of another slice,
++// and changes that keep the number, are not reported.
++func TestUesInAreaPerSlice(t *testing.T) {
++	sink := newNotifySink(t)
++	ue1 := sliceUe(t, "imsi-001010000099001", sliceA)
++	ue2 := sliceUe(t, "imsi-001010000099002", sliceB)
++	setRegistered(ue1, true)
++	setRegistered(ue2, true)
++
++	created, problem := CreateAMFEventSubscriptionProcedure(models.AmfCreateEventSubscription{
++		Subscription: uesInAreaSubscription(sink, "corr-uia-1", models.AmfEventArea{SNssai: &sliceA}),
++	})
++	if problem != nil {
++		t.Fatalf("create: %+v", problem)
++	}
++	t.Cleanup(func() { _ = DeleteAMFEventSubscriptionProcedure(created.GetSubscriptionId()) })
++	checkCount(t, "immediate report", created.ReportList, 1)
++
++	ue3 := sliceUe(t, "imsi-001010000099003", sliceA, sliceB)
++	setRegistered(ue3, true)
++	checkCount(t, "a second UE of the slice registers", sink.next(t).ReportList, 2)
++
++	setRegistered(ue2, false) // another slice: no change of the number
++	setRegistered(ue1, true)  // registered again: no change either
++	setRegistered(ue1, false)
++	checkCount(t, "a UE of the slice deregisters", sink.next(t).ReportList, 1)
++	if got := sink.count(); got != 2 {
++		t.Errorf("%d notifications, want 2 (only changes of the number)", got)
++	}
++}
++
++// TestUesInAreaRequestChecked: UES_IN_AREA_REPORT is served for any UE and one S-NSSAI area; other
++// requests are refused with 400 MANDATORY_IE_INCORRECT.
++func TestUesInAreaRequestChecked(t *testing.T) {
++	sink := newNotifySink(t)
++	tai := models.AmfEventArea{PresenceInfo: &models.PresenceInfo{}}
++	for name, s := range map[string]models.AmfEventSubscription{
++		"no area":          uesInAreaSubscription(sink, "corr-uia-2"),
++		"area not a slice": uesInAreaSubscription(sink, "corr-uia-3", tai),
++		"two areas":        uesInAreaSubscription(sink, "corr-uia-4", models.AmfEventArea{SNssai: &sliceA}, models.AmfEventArea{SNssai: &sliceB}),
++		"one UE": func() models.AmfEventSubscription {
++			s := uesInAreaSubscription(sink, "corr-uia-5", models.AmfEventArea{SNssai: &sliceA})
++			s.AnyUE = nil
++			s.SetSupi("imsi-001010000099001")
++			return s
++		}(),
++	} {
++		created, problem := CreateAMFEventSubscriptionProcedure(models.AmfCreateEventSubscription{Subscription: s})
++		if problem == nil {
++			_ = DeleteAMFEventSubscriptionProcedure(created.GetSubscriptionId())
++			t.Errorf("%s: accepted", name)
++			continue
++		}
++		if problem.GetStatus() != http.StatusBadRequest || problem.GetCause() != "MANDATORY_IE_INCORRECT" {
++			t.Errorf("%s: %d %s, want 400 MANDATORY_IE_INCORRECT", name, problem.GetStatus(), problem.GetCause())
++		}
++	}
++}

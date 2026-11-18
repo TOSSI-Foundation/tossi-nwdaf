@@ -1,0 +1,20 @@
+{
+  "subscriptionId": "sub-1",
+  "notifCorrId": "corr-1",
+  "eventNotifications": [
+    {
+      "event": "NF_LOAD",
+      "timeStampGen": "2026-10-10T12:00:00Z",
+      "nfLoadLevelInfos": [
+        {
+          "nfType": "AMF",
+          "nfInstanceId": "8f2b9c1e-7d3a-4e5f-9a0b-1c2d3e4f5a6b",
+          "nfStatus": {
+            "statusRegistered": 100
+          },
+          "nfLoadLevelAverage": 42
+        }
+      ]
+    }
+  ]
+}

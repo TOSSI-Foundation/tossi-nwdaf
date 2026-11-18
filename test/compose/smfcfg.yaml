@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
+#
+# The SMF configuration of an Aether SD-Core deployment (aether-5gc/smf), reduced as
+# amfcfg.yaml is: plain http, no database store, no Kafka, no NRF cache, unreachable webuiUri
+# (no UPF, no slice).
+# Subscription URIs carry registerIPv4 (smf:29502); the test reads them through the published
+# loopback port instead.
+info: {version: 1.0.0, description: SMF S15 compose configuration}
+configuration:
+  smfName: SMF
+  enableDBStore: false
+  enableNrfCaching: false
+  enableUPFAdapter: false
+  kafkaInfo: {enableKafka: false}
+  nrfUri: http://nrf:29510
+  webuiUri: http://webui.invalid:5001
+  pfcp: {addr: 0.0.0.0}
+  sbi: {bindingIPv4: 0.0.0.0, port: 29502, registerIPv4: smf, scheme: http}
+  serviceNameList: [nsmf-pdusession, nsmf-event-exposure]
+logger: {SMF: {debugLevel: info}}

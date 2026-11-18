@@ -1,0 +1,16 @@
+{
+  "notifId": "7e8f9a0b-1c2d-4e3f-8a4b-5c6d7e8f9a0b",
+  "eventNotifs": [
+    {
+      "event": "PDU_SES_REL",
+      "timeStamp": "2026-10-10T12:00:00Z",
+      "supi": "imsi-001010000000001",
+      "pduSeId": 5,
+      "dnn": "internet",
+      "snssai": {
+        "sst": 1,
+        "sd": "010203"
+      }
+    }
+  ]
+}

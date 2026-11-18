@@ -1,0 +1,12 @@
+{
+  "eventSubscriptions": [
+    {
+      "event": "SLICE_LOAD_LEVEL",
+      "snssaia": [
+        {
+          "sst": 256
+        }
+      ]
+    }
+  ]
+}

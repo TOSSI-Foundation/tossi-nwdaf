@@ -1,0 +1,14 @@
+HTTP 400 Bad Request
+Content-Type: application/problem+json
+{
+  "cause": "MANDATORY_QUERY_PARAM_INCORRECT",
+  "detail": "the requested analytics is not supported by this NWDAF",
+  "invalidParams": [
+    {
+      "param": "event-id",
+      "reason": "analytics not supported by this NWDAF"
+    }
+  ],
+  "status": 400,
+  "title": "Bad Request"
+}

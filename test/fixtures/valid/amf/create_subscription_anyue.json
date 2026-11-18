@@ -1,0 +1,23 @@
+{
+  "subscription": {
+    "eventList": [
+      {
+        "type": "REGISTRATION_STATE_REPORT",
+        "immediateFlag": true
+      },
+      {
+        "type": "CONNECTIVITY_STATE_REPORT",
+        "immediateFlag": true
+      }
+    ],
+    "eventNotifyUri": "https://nwdaf:29520/nnwdaf-callback/v1/amf-events/5d1e3f2a-9b8c-4d7e-a6f5-0e1d2c3b4a59",
+    "notifyCorrelationId": "5d1e3f2a-9b8c-4d7e-a6f5-0e1d2c3b4a59",
+    "nfId": "3fa1c2d4-5b6e-4f70-8a91-b2c3d4e5f601",
+    "anyUE": true,
+    "options": {
+      "trigger": "CONTINUOUS",
+      "expiry": "2026-10-11T12:00:00Z"
+    },
+    "sourceNfType": "NWDAF"
+  }
+}

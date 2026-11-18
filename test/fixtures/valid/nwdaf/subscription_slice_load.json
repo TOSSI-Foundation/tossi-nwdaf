@@ -1,0 +1,15 @@
+{
+  "eventSubscriptions": [
+    {
+      "event": "SLICE_LOAD_LEVEL",
+      "loadLevelThreshold": 60,
+      "snssaia": [
+        {
+          "sst": 1,
+          "sd": "112233"
+        }
+      ]
+    }
+  ],
+  "notificationURI": "https://consumer.example/notify"
+}

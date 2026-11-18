@@ -1,0 +1,1683 @@
+From 886a7a279879094a6b520085a90103d7005bbfdb Mon Sep 17 00:00:00 2001
+From: Mragank Gautam <mragankgautam17@gmail.com>
+Date: Wed, 28 Oct 2026 05:54:38 +0000
+Subject: [PATCH 1/4] Implement Nsmf_EventExposure for PDU session events
+
+The subscriptions collection and individual subscription resources
+(create, read, replace, delete) for PDU_SES_EST and PDU_SES_REL, with
+immediate reports, maxReports, expiry and notifications to notifUri
+(TS 29.508). Errors are answered as ProblemDetails.
+---
+ context/event_hook.go                         | 118 +++
+ context/sm_context.go                         |   4 +
+ eventexposure/api_event_exposure_test.go      |  85 ++
+ .../api_individual_subscription_document.go   |  35 +-
+ eventexposure/api_subscriptions_collection.go |  66 +-
+ producer/event_exposure.go                    | 514 ++++++++++++
+ producer/event_exposure_test.go               | 734 ++++++++++++++++++
+ service/init.go                               |   2 +
+ 8 files changed, 1545 insertions(+), 13 deletions(-)
+ create mode 100644 context/event_hook.go
+ create mode 100644 eventexposure/api_event_exposure_test.go
+ create mode 100644 producer/event_exposure.go
+ create mode 100644 producer/event_exposure_test.go
+
+diff --git a/context/event_hook.go b/context/event_hook.go
+new file mode 100644
+index 0000000..689eaa1
+--- /dev/null
++++ b/context/event_hook.go
+@@ -0,0 +1,118 @@
++// SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
++// SPDX-License-Identifier: Apache-2.0
++
++package context
++
++import (
++	"net"
++	"slices"
++	"sync"
++	"sync/atomic"
++	"time"
++
++	"github.com/omec-project/openapi/v2/models"
++)
++
++// SmEvent is what Nsmf_EventExposure reports about one PDU session event (TS 29.508 §4.2.2.2),
++// taken when the event happens.
++type SmEvent struct {
++	Event models.SmfEvent
++	// At is when the event happened; for an immediate report, when the session was established.
++	At           time.Time
++	Ref          string
++	Supi, Gpsi   string
++	Dnn          string
++	Snssai       *models.Snssai
++	PDUSessionID int32
++	// PDUSessionType is the NAS value of the selected PDU session type.
++	PDUSessionType uint8
++	// IPv4 is the UE address as it was when the session was established, or nil.
++	IPv4 net.IP
++}
++
++// SmEventHook is told of a PDU session event. It is called with the session's event state
++// locked (eventExposureState.mu), so the events of one session reach it in order; it must not
++// block and must not take SMLock.
++type SmEventHook func(event SmEvent)
++
++var smEventHook atomic.Pointer[SmEventHook]
++
++// SetSmEventHook installs the hook; nil removes it. The producer installs it at start-up.
++func SetSmEventHook(hook SmEventHook) {
++	if hook == nil {
++		smEventHook.Store(nil)
++		return
++	}
++	smEventHook.Store(&hook)
++}
++
++// eventExposureState is what event exposure keeps about a session. It has a lock of its own:
++// ChangeState runs both with and without SMLock (fsm.HandleEvent holds none), and SMLock is
++// held across network calls, so neither can order the events or guard this state.
++type eventExposureState struct {
++	mu            sync.Mutex
++	establishedAt time.Time // zero until PDU_SES_EST was raised
++	ipv4          net.IP    // the address at establishment
++	released      bool
++}
++
++// event builds the report of one event. smContext.ee.mu is held. The identifying fields are
++// set when the session is created, before it can become active, and not changed after.
++func (smContext *SMContext) event(event models.SmfEvent, at time.Time) SmEvent {
++	return SmEvent{
++		Event: event, At: at, Ref: smContext.Ref,
++		Supi: smContext.Supi, Gpsi: smContext.Gpsi, Dnn: smContext.Dnn, Snssai: smContext.Snssai,
++		PDUSessionID: smContext.PDUSessionID, PDUSessionType: smContext.SelectedPDUSessionType,
++		IPv4: smContext.ee.ipv4,
++	}
++}
++
++// reportStateEvent raises PDU_SES_EST the first time a session becomes active, and
++// PDU_SES_REL when an established session is released. A session that never became active was
++// never established, so its release is not reported.
++//
++// The address is the one the session had at establishment: the FSM re-enters Active after a
++// UE-requested release has already given the address back, and the release state comes after
++// ReleaseUeIpAddr. The state is not persisted: a session restored from the database after a
++// restart is not reported released, and is reported established again if it re-enters Active.
++func (smContext *SMContext) reportStateEvent(nextState SMContextState) {
++	smContext.ee.mu.Lock()
++	defer smContext.ee.mu.Unlock()
++	hook := smEventHook.Load()
++	switch {
++	case nextState == SmStateActive && smContext.ee.establishedAt.IsZero():
++		smContext.ee.establishedAt = time.Now().UTC()
++		if smContext.PDUAddress != nil {
++			if ipv4 := smContext.PDUAddress.Ip.To4(); ipv4 != nil && !ipv4.IsUnspecified() {
++				smContext.ee.ipv4 = slices.Clone(ipv4)
++			}
++		}
++		if hook != nil {
++			(*hook)(smContext.event(models.SMFEVENT_PDU_SES_EST, smContext.ee.establishedAt))
++		}
++	case nextState == SmStateRelease && !smContext.ee.establishedAt.IsZero() && !smContext.ee.released:
++		smContext.ee.released = true
++		if hook != nil {
++			(*hook)(smContext.event(models.SMFEVENT_PDU_SES_REL, time.Now().UTC()))
++		}
++	}
++}
++
++// RangeEstablishedSessions calls fn for each session in the pool that is established and not
++// released: what an immediate report of PDU_SES_EST covers (TS 29.508 §4.2.3.2). fn runs with
++// the session's event state locked, so no event of that session is raised meanwhile. SMLock is
++// not taken: it can be held across a network call, and a report must not wait for one.
++func RangeEstablishedSessions(fn func(SmEvent)) {
++	smContextPool.Range(func(_, value any) bool {
++		smContext, ok := value.(*SMContext)
++		if !ok || smContext == nil {
++			return true
++		}
++		smContext.ee.mu.Lock()
++		if !smContext.ee.establishedAt.IsZero() && !smContext.ee.released {
++			fn(smContext.event(models.SMFEVENT_PDU_SES_EST, smContext.ee.establishedAt))
++		}
++		smContext.ee.mu.Unlock()
++		return true
++	})
++}
+diff --git a/context/sm_context.go b/context/sm_context.go
+index 20e8ed2..ce2dd17 100644
+--- a/context/sm_context.go
++++ b/context/sm_context.go
+@@ -183,6 +183,9 @@ type SMContext struct {
+ 	activeUpf        string `json:"-" yaml:"-" bson:"-"`
+ 	activeEnterprise string `json:"-" yaml:"-" bson:"-"`
+ 
++	// ee is the session's Nsmf_EventExposure state (event_hook.go).
++	ee eventExposureState
++
+ 	// lastUpfName and lastUpfIP are the UPF identity getSmCtxtUpf most recently resolved from
+ 	// the tunnel. releaseTunnel clears Tunnel before RemoveSMContext publishes the terminal
+ 	// disconnect event, so without this the final Kafka event would report an empty UPF.
+@@ -309,6 +312,7 @@ func (smContext *SMContext) ChangeState(nextState SMContextState) {
+ 	// Published after the state is updated so the Kafka event reports the state being entered,
+ 	// not the one being left.
+ 	smContext.PublishSmCtxtInfo()
++	smContext.reportStateEvent(nextState)
+ }
+ 
+ // *** add unit test ***//
+diff --git a/eventexposure/api_event_exposure_test.go b/eventexposure/api_event_exposure_test.go
+new file mode 100644
+index 0000000..50f5bff
+--- /dev/null
++++ b/eventexposure/api_event_exposure_test.go
+@@ -0,0 +1,85 @@
++// SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
++// SPDX-License-Identifier: Apache-2.0
++
++package eventexposure
++
++import (
++	"encoding/json"
++	"net/http"
++	"net/http/httptest"
++	"strings"
++	"testing"
++
++	"github.com/gin-gonic/gin"
++	"github.com/omec-project/openapi/v2/models"
++)
++
++// The routes as the SMF serves them: status codes, Location, and ProblemDetails media type.
++func TestEventExposureRoutes(t *testing.T) {
++	gin.SetMode(gin.TestMode)
++	router := gin.New()
++	AddService(router)
++
++	do := func(method, path, body string) *httptest.ResponseRecorder {
++		t.Helper()
++		request := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
++		if body != "" {
++			request.Header.Set("Content-Type", "application/json")
++		}
++		recorder := httptest.NewRecorder()
++		router.ServeHTTP(recorder, request)
++		return recorder
++	}
++	const collection = "/nsmf-event-exposure/v1/subscriptions"
++
++	created := do(http.MethodPost, collection, `{"anyUeInd":true,"notifId":"corr-1",
++		"notifUri":"http://127.0.0.1:1/nnwdaf-callback/v1/smf-events/corr-1",
++		"eventSubs":[{"event":"PDU_SES_REL"}],"supportedFeatures":"30004"}`)
++	if created.Code != http.StatusCreated {
++		t.Fatalf("POST: %d %s", created.Code, created.Body)
++	}
++	var body models.NsmfEventExposure
++	if err := json.Unmarshal(created.Body.Bytes(), &body); err != nil {
++		t.Fatalf("201 body: %v", err)
++	}
++	location := created.Header().Get("Location")
++	if body.GetSubId() == "" || !strings.HasSuffix(location, collection+"/"+body.GetSubId()) {
++		t.Fatalf("Location %q, subId %q", location, body.GetSubId())
++	}
++	if body.GetSupportedFeatures() != "4" {
++		t.Errorf("supportedFeatures %q, want 4", body.GetSupportedFeatures())
++	}
++
++	individual := collection + "/" + body.GetSubId()
++	if got := do(http.MethodGet, individual, ""); got.Code != http.StatusOK {
++		t.Errorf("GET: %d %s", got.Code, got.Body)
++	}
++	if got := do(http.MethodDelete, individual, ""); got.Code != http.StatusNoContent || got.Body.Len() != 0 {
++		t.Errorf("DELETE: %d %q, want 204 without a body", got.Code, got.Body)
++	}
++
++	for _, tc := range []struct {
++		name, method, path, body string
++		status                   int
++		cause                    string
++	}{
++		{"deleted", http.MethodDelete, individual, "", http.StatusNotFound, "SUBSCRIPTION_NOT_FOUND"},
++		{"malformed", http.MethodPost, collection, `{"notifId":`, http.StatusBadRequest, "INVALID_MSG_FORMAT"},
++		{
++			"missing", http.MethodPost, collection, `{"anyUeInd":true,"notifId":"c","eventSubs":[{"event":"PDU_SES_REL"}]}`,
++			http.StatusBadRequest, "MANDATORY_IE_MISSING",
++		},
++	} {
++		got := do(tc.method, tc.path, tc.body)
++		var problem models.ProblemDetails
++		if err := json.Unmarshal(got.Body.Bytes(), &problem); err != nil {
++			t.Errorf("%s: body %s: %v", tc.name, got.Body, err)
++		}
++		if got.Code != tc.status || problem.GetCause() != tc.cause {
++			t.Errorf("%s: %d %s, want %d %s", tc.name, got.Code, got.Body, tc.status, tc.cause)
++		}
++		if ct := got.Header().Get("Content-Type"); ct != "application/problem+json" {
++			t.Errorf("%s: Content-Type %q, want application/problem+json", tc.name, ct)
++		}
++	}
++}
+diff --git a/eventexposure/api_individual_subscription_document.go b/eventexposure/api_individual_subscription_document.go
+index f65b3ca..1076be2 100644
+--- a/eventexposure/api_individual_subscription_document.go
++++ b/eventexposure/api_individual_subscription_document.go
+@@ -19,30 +19,45 @@ Generated by: OpenAPI Generator (https://openapi-generator.tech)
+ package eventexposure
+ 
+ import (
++	"net/http"
++
+ 	"github.com/gin-gonic/gin"
+-	"github.com/omec-project/smf/logger"
++	"github.com/omec-project/smf/producer"
+ )
+ 
+ // Delete /subscriptions/:subId
+ // Delete an individual subscription for event notifications from the SMF
+ func HTTPDeleteIndividualSubscription(c *gin.Context) {
+-	detail := "Handle Delete /subscriptions/:subId is not implemented"
+-	logger.EventExposureLog.Warnln(detail)
+-	writeNotImplementedProblem(c, detail)
++	if problem := producer.DeleteEventExposureSubscription(c.Param("subId")); problem != nil {
++		writeProblem(c, problem)
++		return
++	}
++	c.Status(http.StatusNoContent)
+ }
+ 
+ // Get /subscriptions/:subId
+ // Read an individual subscription for event notifications from the SMF
+ func HTTPGetIndividualSubscription(c *gin.Context) {
+-	detail := "Handle Get /subscriptions/:subId is not implemented"
+-	logger.EventExposureLog.Warnln(detail)
+-	writeNotImplementedProblem(c, detail)
++	subscription, problem := producer.GetEventExposureSubscription(c.Param("subId"))
++	if problem != nil {
++		writeProblem(c, problem)
++		return
++	}
++	writeJSON(c, http.StatusOK, subscription)
+ }
+ 
+ // Put /subscriptions/:subId
+ // Replace an individual subscription for event notifications from the SMF
+ func HTTPReplaceIndividualSubscription(c *gin.Context) {
+-	detail := "Handle Put /subscriptions/:subId is not implemented"
+-	logger.EventExposureLog.Warnln(detail)
+-	writeNotImplementedProblem(c, detail)
++	request, ok := decodeEventExposure(c)
++	if !ok {
++		return
++	}
++	subscription, immediate, problem := producer.ReplaceEventExposureSubscription(c.Param("subId"), request)
++	if problem != nil {
++		writeProblem(c, problem)
++		return
++	}
++	writeJSON(c, http.StatusOK, subscription)
++	afterResponse(c, immediate)
+ }
+diff --git a/eventexposure/api_subscriptions_collection.go b/eventexposure/api_subscriptions_collection.go
+index 331cdf4..dd35ffd 100644
+--- a/eventexposure/api_subscriptions_collection.go
++++ b/eventexposure/api_subscriptions_collection.go
+@@ -19,14 +19,74 @@ Generated by: OpenAPI Generator (https://openapi-generator.tech)
+ package eventexposure
+ 
+ import (
++	"encoding/json"
++	"net/http"
++
+ 	"github.com/gin-gonic/gin"
++	"github.com/omec-project/openapi/v2"
++	"github.com/omec-project/openapi/v2/models"
++	"github.com/omec-project/openapi/v2/utils"
+ 	"github.com/omec-project/smf/logger"
++	"github.com/omec-project/smf/producer"
+ )
+ 
+ // Post /subscriptions
+ // Create an individual subscription for event notifications from the SMF
+ func HTTPCreateIndividualSubscription(c *gin.Context) {
+-	detail := "Handle Post /subscriptions is not implemented"
+-	logger.EventExposureLog.Warnln(detail)
+-	writeNotImplementedProblem(c, detail)
++	request, ok := decodeEventExposure(c)
++	if !ok {
++		return
++	}
++	created, uri, immediate, problem := producer.CreateEventExposureSubscription(request)
++	if problem != nil {
++		writeProblem(c, problem)
++		return
++	}
++	logger.EventExposureLog.Infof("created event exposure subscription %s for %s", created.GetSubId(), request.NotifUri)
++	c.Header("Location", uri)
++	writeJSON(c, http.StatusCreated, created)
++	afterResponse(c, immediate)
++}
++
++// afterResponse sends the response and then starts the immediate report, so that the consumer
++// has the subscription before its first notification (TS 29.508 §4.2.3.2).
++func afterResponse(c *gin.Context, immediate func()) {
++	c.Writer.Flush()
++	go immediate()
++}
++
++// writeJSON answers with an Nsmf_EventExposure body (producer.EncodeEventExposure).
++func writeJSON(c *gin.Context, status int, body any) {
++	encoded, err := producer.EncodeEventExposure(body)
++	if err != nil {
++		writeProblem(c, utils.ProblemDetailsSystemFailure(err.Error()))
++		return
++	}
++	c.Data(status, "application/json", encoded)
++}
++
++// decodeEventExposure reads an NsmfEventExposure body, answering 400 if it cannot.
++func decodeEventExposure(c *gin.Context) (models.NsmfEventExposure, bool) {
++	var request models.NsmfEventExposure
++	body, err := c.GetRawData()
++	if err == nil {
++		err = openapi.Decode(&request, body, c.ContentType())
++	}
++	if err != nil {
++		problem := utils.ProblemDetailsMalformedRequestSyntax("[Request Body] " + err.Error())
++		problem.SetCause(utils.CauseInvalidMsgFormat)
++		writeProblem(c, problem)
++		return request, false
++	}
++	return request, true
++}
++
++// writeProblem answers with ProblemDetails as application/problem+json (TS 29.500 §5.2.7.2).
++func writeProblem(c *gin.Context, problem *models.ProblemDetails) {
++	body, err := json.Marshal(problem)
++	if err != nil {
++		c.Status(http.StatusInternalServerError)
++		return
++	}
++	c.Data(int(problem.GetStatus()), "application/problem+json", body)
+ }
+diff --git a/producer/event_exposure.go b/producer/event_exposure.go
+new file mode 100644
+index 0000000..341abd4
+--- /dev/null
++++ b/producer/event_exposure.go
+@@ -0,0 +1,514 @@
++// SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
++// SPDX-License-Identifier: Apache-2.0
++
++package producer
++
++import (
++	"bytes"
++	ctxt "context"
++	"encoding/json"
++	"fmt"
++	"io"
++	"net"
++	"net/http"
++	"regexp"
++	"slices"
++	"strconv"
++	"strings"
++	"sync"
++	"time"
++
++	"github.com/google/uuid"
++	"github.com/omec-project/nas/v2/nasConvert"
++	"github.com/omec-project/openapi/v2/models"
++	"github.com/omec-project/openapi/v2/utils"
++	smf_context "github.com/omec-project/smf/context"
++	"github.com/omec-project/smf/logger"
++)
++
++// Nsmf_EventExposure (TS 29.508) for the PDU session events the SMF observes:
++//   - PDU_SES_EST, under the PduSessionStatus feature (§5.8, feature 3), when a session first
++//     becomes active;
++//   - PDU_SES_REL when an established session is released, with the DNN, session type and UE
++//     address when PduSessionStatus is negotiated (§4.2.2.2 item 6).
++//
++// UE_IP_CH is accepted and never reported: the SMF does not change a session's address.
++// UPF_INFO is accepted and not reported: it needs ServiceExperience or DnPerformance
++// (features 17, 18), which this SMF does not support, and the response's supportedFeatures
++// says so. Other events, group subscriptions, periodic reporting, sampling and group reporting
++// are answered 501.
++//
++// ERIR is not supported, so an immediate report (ImmeRep) is sent as notifications once the
++// response has been written (§4.2.3.2).
++//
++// Each subscription has its own queue and sender, so a consumer that does not answer delays
++// only its own notifications. Subscriptions are kept in memory only.
++
++const (
++	smfEventExposureRoot = "/nsmf-event-exposure/v1"
++	// featurePduSessionStatus is feature 3: value 4 of the last hexadecimal digit (TS 29.571
++	// Table 5.2.2-3).
++	featurePduSessionStatus = 0x4
++	eeNotifyQueueSize       = 256
++	eeNotifyTimeout         = 10 * time.Second
++	maxProblemBody          = 64 << 10
++)
++
++var supportedFeaturesPattern = regexp.MustCompile(`^[A-Fa-f0-9]*$`)
++
++// acceptedSmfEvents are the events a subscription may ask for; see the comment at the top.
++var acceptedSmfEvents = []models.SmfEvent{
++	models.SMFEVENT_PDU_SES_EST, models.SMFEVENT_PDU_SES_REL, models.SMFEVENT_UE_IP_CH, models.SMFEVENT_UPF_INFO,
++}
++
++type smfEventSubscription struct {
++	id               string
++	body             models.NsmfEventExposure // as answered: subId, negotiated features
++	pduSessionStatus bool
++	// The fields below are guarded by eventExposure.mu.
++	remaining *int32 // reports left, when maxReportNbr was given
++	// established holds the sessions whose PDU_SES_EST went to this subscription, so the
++	// immediate report and a session becoming active meanwhile do not both report one.
++	established map[string]bool
++	queue       chan models.NsmfEventExposureNotification
++	expiry      *time.Timer
++	closed      bool
++}
++
++type eventExposure struct {
++	mu            sync.Mutex
++	subscriptions map[string]*smfEventSubscription
++	send          func(ctx ctxt.Context, uri string, n models.NsmfEventExposureNotification) (status int, cause string, err error)
++}
++
++var exposure = &eventExposure{subscriptions: map[string]*smfEventSubscription{}, send: postEventNotification}
++
++// EnableEventExposure connects the producer to the SM contexts' events. service/init.go calls
++// it when the SMF serves nsmf-event-exposure; without it no event is reported.
++func EnableEventExposure() {
++	smf_context.SetSmEventHook(exposure.raise)
++}
++
++// CreateEventExposureSubscription handles POST /subscriptions (TS 29.508 §4.2.3.2). It returns
++// the created subscription, its URI, and the immediate report, which the caller runs once the
++// response is on its way.
++func CreateEventExposureSubscription(request models.NsmfEventExposure) (
++	*models.NsmfEventExposure, string, func(), *models.ProblemDetails,
++) {
++	if problem := validateEventExposure(request); problem != nil {
++		return nil, "", nil, problem
++	}
++	id := uuid.NewString()
++	exposure.mu.Lock()
++	subscription := exposure.add(id, request, nil)
++	body := subscription.body
++	exposure.mu.Unlock()
++	immediate := func() {}
++	if request.GetImmeRep() {
++		immediate = func() { exposure.reportEstablished(subscription) }
++	}
++	return &body, eventExposureApiRoot() + "/subscriptions/" + id, immediate, nil
++}
++
++// GetEventExposureSubscription handles GET /subscriptions/{subId}.
++func GetEventExposureSubscription(id string) (*models.NsmfEventExposure, *models.ProblemDetails) {
++	exposure.mu.Lock()
++	defer exposure.mu.Unlock()
++	subscription := exposure.live(id)
++	if subscription == nil {
++		return nil, subscriptionNotFound()
++	}
++	body := subscription.body
++	return &body, nil
++}
++
++// ReplaceEventExposureSubscription handles PUT /subscriptions/{subId} (TS 29.508 §4.2.3.3). Like
++// create, it returns the immediate report for the caller to run after the response.
++func ReplaceEventExposureSubscription(id string, request models.NsmfEventExposure) (
++	*models.NsmfEventExposure, func(), *models.ProblemDetails,
++) {
++	if problem := validateEventExposure(request); problem != nil {
++		return nil, nil, problem
++	}
++	exposure.mu.Lock()
++	old := exposure.live(id)
++	if old == nil {
++		exposure.mu.Unlock()
++		return nil, nil, subscriptionNotFound()
++	}
++	exposure.remove(old)
++	subscription := exposure.add(id, request, old.established)
++	body := subscription.body
++	exposure.mu.Unlock()
++	immediate := func() {}
++	// Only events newly added are reported immediately (§4.2.3.3 NOTE 3).
++	if request.GetImmeRep() && (!old.pduSessionStatus || !subscribesTo(old.body, models.SMFEVENT_PDU_SES_EST)) {
++		immediate = func() { exposure.reportEstablished(subscription) }
++	}
++	return &body, immediate, nil
++}
++
++// DeleteEventExposureSubscription handles DELETE /subscriptions/{subId} (TS 29.508 §4.2.4.2).
++func DeleteEventExposureSubscription(id string) *models.ProblemDetails {
++	exposure.mu.Lock()
++	defer exposure.mu.Unlock()
++	subscription := exposure.live(id)
++	if subscription == nil {
++		return subscriptionNotFound()
++	}
++	exposure.remove(subscription)
++	return nil
++}
++
++// add stores a subscription and starts its sender and expiry. e.mu is held.
++func (e *eventExposure) add(id string, request models.NsmfEventExposure, established map[string]bool) *smfEventSubscription {
++	subscription := newSmfEventSubscription(id, request)
++	subscription.established = map[string]bool{}
++	for ref := range established {
++		subscription.established[ref] = true
++	}
++	subscription.queue = make(chan models.NsmfEventExposureNotification, eeNotifyQueueSize)
++	if expiry := subscription.body.Expiry; expiry != nil {
++		subscription.expiry = time.AfterFunc(time.Until(*expiry), func() {
++			e.mu.Lock()
++			defer e.mu.Unlock()
++			if e.subscriptions[id] == subscription {
++				e.remove(subscription)
++			}
++		})
++	}
++	e.subscriptions[id] = subscription
++	go e.run(subscription, subscription.body.NotifUri)
++	return subscription
++}
++
++// live returns a subscription that has not expired, removing one that has. e.mu is held.
++func (e *eventExposure) live(id string) *smfEventSubscription {
++	subscription, ok := e.subscriptions[id]
++	if !ok {
++		return nil
++	}
++	if expiry := subscription.body.Expiry; expiry != nil && !time.Now().Before(*expiry) {
++		e.remove(subscription)
++		return nil
++	}
++	return subscription
++}
++
++// remove deletes a subscription and stops its sender once the queued notifications are sent.
++// e.mu is held.
++func (e *eventExposure) remove(subscription *smfEventSubscription) {
++	if e.subscriptions[subscription.id] == subscription {
++		delete(e.subscriptions, subscription.id)
++	}
++	if subscription.closed {
++		return
++	}
++	subscription.closed = true
++	if subscription.expiry != nil {
++		subscription.expiry.Stop()
++	}
++	close(subscription.queue)
++}
++
++func newSmfEventSubscription(id string, request models.NsmfEventExposure) *smfEventSubscription {
++	body := request
++	body.SetSubId(id)
++	body.EventSubs = slices.Clone(request.EventSubs)
++	// What was asked for is not reported back as a notification (eventNotifs is ERIR's).
++	body.EventNotifs = nil
++	subscription := &smfEventSubscription{id: id}
++	if request.SupportedFeatures != nil {
++		// TS 29.500 §6.6.2: the features both ends support. Only PduSessionStatus is supported here.
++		requested := *request.SupportedFeatures
++		negotiated := "0"
++		if requested != "" {
++			// validateEventExposure has checked that it is hexadecimal.
++			last, err := strconv.ParseUint(requested[len(requested)-1:], 16, 8)
++			if err == nil && last&featurePduSessionStatus != 0 {
++				negotiated = strconv.FormatUint(featurePduSessionStatus, 16)
++				subscription.pduSessionStatus = true
++			}
++		}
++		body.SetSupportedFeatures(negotiated)
++	}
++	if request.MaxReportNbr != nil {
++		remaining := *request.MaxReportNbr
++		subscription.remaining = &remaining
++	}
++	subscription.body = body
++	return subscription
++}
++
++// validateEventExposure checks what the SMF needs to serve a subscription.
++func validateEventExposure(request models.NsmfEventExposure) *models.ProblemDetails {
++	switch {
++	case request.NotifUri == "":
++		return mandatoryIeProblem(utils.CauseMandatoryIeMissing, "/notifUri", "notifUri is missing")
++	case request.NotifId == "":
++		return mandatoryIeProblem(utils.CauseMandatoryIeMissing, "/notifId", "notifId is missing")
++	case len(request.EventSubs) == 0:
++		return mandatoryIeProblem(utils.CauseMandatoryIeMissing, "/eventSubs", "eventSubs is missing")
++	case request.SupportedFeatures != nil && !supportedFeaturesPattern.MatchString(*request.SupportedFeatures):
++		return mandatoryIeProblem(utils.CauseMandatoryIeIncorrect, "/supportedFeatures", "not a hexadecimal string")
++	}
++	targets := 0
++	for _, set := range []bool{request.Supi != nil, request.Gpsi != nil, request.GetAnyUeInd(), request.GroupId != nil} {
++		if set {
++			targets++
++		}
++	}
++	if targets != 1 {
++		return mandatoryIeProblem(utils.CauseMandatoryIeIncorrect, "/supi",
++			"exactly one of supi, gpsi, groupId and anyUeInd=true is required")
++	}
++	switch {
++	case request.GroupId != nil:
++		return utils.ProblemDetailsNotImplemented("subscriptions for a group of UEs are not supported")
++	case request.NotifMethod != nil && *request.NotifMethod == models.NOTIFICATIONMETHOD_PERIODIC:
++		return utils.ProblemDetailsNotImplemented("periodic reporting is not supported")
++	case request.SampRatio != nil:
++		return utils.ProblemDetailsNotImplemented("sampling is not supported")
++	case request.GrpRepTime != nil:
++		return utils.ProblemDetailsNotImplemented("group reporting is not supported")
++	}
++	for i, eventSub := range request.EventSubs {
++		if !slices.Contains(acceptedSmfEvents, eventSub.Event) {
++			return utils.ProblemDetailsNotImplemented(fmt.Sprintf("event %s (eventSubs/%d) is not supported", eventSub.Event, i))
++		}
++	}
++	return nil
++}
++
++func mandatoryIeProblem(cause, param, detail string) *models.ProblemDetails {
++	problem := utils.ProblemDetailsWithInvalidParams("Bad request", http.StatusBadRequest, detail,
++		[]models.InvalidParam{{Param: param, Reason: &detail}})
++	problem.SetCause(cause)
++	return problem
++}
++
++func subscriptionNotFound() *models.ProblemDetails {
++	return utils.ProblemDetailsWithCause("Subscription not found", http.StatusNotFound,
++		"no such event exposure subscription", utils.CauseSubscriptionNotFound)
++}
++
++func eventExposureApiRoot() string {
++	self := smf_context.SMF_Self()
++	return fmt.Sprintf("%s://%s%s", self.URIScheme, net.JoinHostPort(self.RegisterIPv4, strconv.Itoa(self.SBIPort)),
++		smfEventExposureRoot)
++}
++
++func subscribesTo(body models.NsmfEventExposure, event models.SmfEvent) bool {
++	return slices.ContainsFunc(body.EventSubs, func(e models.EventSubscriptionSmf) bool { return e.Event == event })
++}
++
++// reports says whether subscription reports event. The body is not changed once stored (a
++// replacement is a new subscription), so this needs no lock.
++func (subscription *smfEventSubscription) reports(event smf_context.SmEvent) bool {
++	body := subscription.body
++	if !subscribesTo(body, event.Event) || (event.Event == models.SMFEVENT_PDU_SES_EST && !subscription.pduSessionStatus) {
++		return false
++	}
++	switch {
++	case body.GetAnyUeInd():
++	case body.Supi != nil:
++		if *body.Supi != event.Supi {
++			return false
++		}
++	case body.Gpsi != nil:
++		if *body.Gpsi != event.Gpsi {
++			return false
++		}
++	default:
++		return false
++	}
++	// The DNN exactly, as the SMF matches DNNs elsewhere; the SD as a hexadecimal number
++	// (TS 29.571 Snssai, pattern ^[A-Fa-f0-9]{6}$).
++	if body.Dnn != nil && *body.Dnn != event.Dnn {
++		return false
++	}
++	if body.Snssai != nil && (event.Snssai == nil ||
++		body.Snssai.Sst != event.Snssai.Sst || !strings.EqualFold(body.Snssai.GetSd(), event.Snssai.GetSd())) {
++		return false
++	}
++	return body.PduSeId == nil || *body.PduSeId == event.PDUSessionID
++}
++
++// eventNotification is one event as subscription is to see it (§4.2.2.2).
++func (subscription *smfEventSubscription) eventNotification(event smf_context.SmEvent) models.EventNotificationSmf {
++	notification := models.EventNotificationSmf{Event: event.Event, TimeStamp: event.At}
++	notification.SetPduSeId(event.PDUSessionID)
++	if subscription.body.GetAnyUeInd() {
++		// Items 8 and 9: the UE is named when the subscription is not for one UE.
++		notification.SetSupi(event.Supi)
++		if event.Gpsi != "" {
++			notification.SetGpsi(event.Gpsi)
++		}
++	}
++	if subscription.pduSessionStatus {
++		notification.SetDnn(event.Dnn)
++		notification.SetPduSessType(nasConvert.PDUSessionTypeToModels(event.PDUSessionType))
++		if event.IPv4 != nil {
++			notification.SetIpv4Addr(event.IPv4.String())
++		}
++	}
++	return notification
++}
++
++// raise is the SM contexts' event hook: it queues the event for every subscription that
++// reports it. It runs with the session's event state locked.
++func (e *eventExposure) raise(event smf_context.SmEvent) {
++	e.mu.Lock()
++	defer e.mu.Unlock()
++	for _, subscription := range e.subscriptions {
++		if e.live(subscription.id) == nil || !subscription.reports(event) {
++			continue
++		}
++		switch event.Event {
++		case models.SMFEVENT_PDU_SES_EST:
++			if subscription.established[event.Ref] {
++				continue
++			}
++			subscription.established[event.Ref] = true
++		case models.SMFEVENT_PDU_SES_REL:
++			delete(subscription.established, event.Ref)
++		}
++		e.enqueue(subscription, subscription.eventNotification(event))
++	}
++}
++
++// reportEstablished sends the immediate report of PDU_SES_EST: one notification for each session
++// already established (§4.2.3.2 NOTE 6) that was not reported to the subscription yet.
++func (e *eventExposure) reportEstablished(subscription *smfEventSubscription) {
++	if !subscription.pduSessionStatus || !subscribesTo(subscription.body, models.SMFEVENT_PDU_SES_EST) {
++		return
++	}
++	smf_context.RangeEstablishedSessions(func(event smf_context.SmEvent) {
++		if !subscription.reports(event) {
++			return
++		}
++		e.mu.Lock()
++		defer e.mu.Unlock()
++		if e.live(subscription.id) != subscription || subscription.established[event.Ref] {
++			return
++		}
++		subscription.established[event.Ref] = true
++		e.enqueue(subscription, subscription.eventNotification(event))
++	})
++}
++
++// enqueue queues one notification and counts it against the subscription's reports; the last
++// one, or the only one of a one-time subscription, ends it. e.mu is held.
++func (e *eventExposure) enqueue(subscription *smfEventSubscription, event models.EventNotificationSmf) {
++	notification := models.NsmfEventExposureNotification{
++		NotifId: subscription.body.NotifId, EventNotifs: []models.EventNotificationSmf{event},
++	}
++	select {
++	case subscription.queue <- notification:
++	default:
++		logger.EventExposureLog.Warnf("notification queue of subscription %s full, %s dropped", subscription.id, event.Event)
++		return
++	}
++	oneTime := subscription.body.NotifMethod != nil && *subscription.body.NotifMethod == models.NOTIFICATIONMETHOD_ONE_TIME
++	if subscription.remaining != nil {
++		*subscription.remaining--
++	}
++	if oneTime || (subscription.remaining != nil && *subscription.remaining <= 0) {
++		e.remove(subscription)
++	}
++}
++
++// run sends a subscription's notifications in order until it is removed and its queue drained.
++func (e *eventExposure) run(subscription *smfEventSubscription, notifyURI string) {
++	for notification := range subscription.queue {
++		ctx, cancel := ctxt.WithTimeout(ctxt.Background(), eeNotifyTimeout)
++		status, cause, err := e.send(ctx, notifyURI, notification)
++		cancel()
++		switch {
++		case err != nil:
++			logger.EventExposureLog.Warnf("event notification for subscription %s to %s failed: %v",
++				subscription.id, notifyURI, err)
++		case status == http.StatusNotFound && cause == utils.CauseSubscriptionNotFound:
++			// The consumer no longer knows the subscription. TS 29.508 has no rule for this;
++			// TS 29.518 §5.3.2.4.1 has the AMF end the subscription, and so does this SMF, when
++			// the consumer says so: a 404 without that cause (a proxy, a wrong path) does not.
++			logger.EventExposureLog.Infof("consumer answered 404 %s, terminating event subscription %s",
++				cause, subscription.id)
++			e.mu.Lock()
++			e.remove(subscription)
++			e.mu.Unlock()
++		case status >= http.StatusMultipleChoices:
++			logger.EventExposureLog.Warnf("event notification for subscription %s to %s answered %d %s",
++				subscription.id, notifyURI, status, cause)
++		}
++	}
++}
++
++// EncodeEventExposure encodes an Nsmf_EventExposure body. The generated models declare their
++// nullable members (ueIpAddr, trafCorreInfo, sourceTraRouting, ...) without omitempty and have no
++// MarshalJSON of their own, so encoding/json writes every unset one as an explicit null, which
++// the TS 29.508 schemas reject. They are dropped here; this SMF never means to send a null.
++func EncodeEventExposure(v any) ([]byte, error) {
++	raw, err := json.Marshal(v)
++	if err != nil {
++		return nil, err
++	}
++	decoder := json.NewDecoder(bytes.NewReader(raw))
++	decoder.UseNumber()
++	var document any
++	if err := decoder.Decode(&document); err != nil {
++		return nil, err
++	}
++	return json.Marshal(dropNulls(document))
++}
++
++func dropNulls(v any) any {
++	switch value := v.(type) {
++	case map[string]any:
++		for key, member := range value {
++			if member == nil {
++				delete(value, key)
++				continue
++			}
++			value[key] = dropNulls(member)
++		}
++	case []any:
++		for i, element := range value {
++			value[i] = dropNulls(element)
++		}
++	}
++	return v
++}
++
++var eeNotifyClient = &http.Client{Timeout: eeNotifyTimeout}
++
++// postEventNotification POSTs a notification to notifUri (§4.2.2). It returns the status and,
++// for an error carrying ProblemDetails, its cause; 307/308 are followed by the client.
++func postEventNotification(ctx ctxt.Context, notifyURI string, notification models.NsmfEventExposureNotification) (
++	int, string, error,
++) {
++	body, err := EncodeEventExposure(notification)
++	if err != nil {
++		return 0, "", err
++	}
++	request, err := http.NewRequestWithContext(ctx, http.MethodPost, notifyURI, bytes.NewReader(body))
++	if err != nil {
++		return 0, "", err
++	}
++	request.Header.Set("Content-Type", "application/json")
++	request.Header.Set("Accept", "application/json, application/problem+json")
++	response, err := eeNotifyClient.Do(request)
++	if err != nil {
++		return 0, "", err
++	}
++	defer func() { _ = response.Body.Close() }()
++	var cause string
++	if response.StatusCode >= http.StatusBadRequest {
++		var problem models.ProblemDetails
++		if raw, readErr := io.ReadAll(io.LimitReader(response.Body, maxProblemBody)); readErr == nil &&
++			json.Unmarshal(raw, &problem) == nil {
++			cause = problem.GetCause()
++		}
++	}
++	return response.StatusCode, cause, nil
++}
+diff --git a/producer/event_exposure_test.go b/producer/event_exposure_test.go
+new file mode 100644
+index 0000000..fda3d32
+--- /dev/null
++++ b/producer/event_exposure_test.go
+@@ -0,0 +1,734 @@
++// SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
++// SPDX-License-Identifier: Apache-2.0
++
++package producer
++
++import (
++	"encoding/json"
++	"fmt"
++	"io"
++	"net"
++	"net/http"
++	"net/http/httptest"
++	"strings"
++	"sync"
++	"testing"
++	"time"
++
++	"github.com/google/uuid"
++	"github.com/omec-project/nas/v2/nasConvert"
++	"github.com/omec-project/openapi/v2/models"
++	"github.com/omec-project/openapi/v2/utils"
++	smf_context "github.com/omec-project/smf/context"
++	"github.com/omec-project/smf/factory"
++)
++
++// The consumer is an httptest server; the sessions are SM contexts driven through ChangeState
++// and RemoveSMContext, the calls the PDU session procedures make. SUPIs and addresses are
++// synthetic (test PLMN 001/01, 10.250.0.0/16).
++
++type eeSink struct {
++	srv *httptest.Server
++
++	mu       sync.Mutex
++	status   int
++	body     string        // answered as application/problem+json when set
++	hold     chan struct{} // when set, each answer waits for it to be closed
++	received []models.NsmfEventExposureNotification
++	arrived  chan struct{}
++}
++
++// The SM contexts report to the producer as service/init.go wires it.
++func init() { EnableEventExposure() }
++
++func newEESink(t *testing.T) *eeSink {
++	t.Helper()
++	s := &eeSink{status: http.StatusNoContent, arrived: make(chan struct{}, 64)}
++	s.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		raw, err := io.ReadAll(r.Body)
++		if err != nil {
++			t.Errorf("read notification: %v", err)
++		}
++		var n models.NsmfEventExposureNotification
++		if err := json.Unmarshal(raw, &n); err != nil {
++			t.Errorf("notification body %s: %v", raw, err)
++		}
++		s.mu.Lock()
++		s.received = append(s.received, n)
++		status, body, hold := s.status, s.body, s.hold
++		s.mu.Unlock()
++		s.arrived <- struct{}{}
++		if hold != nil {
++			<-hold
++		}
++		if body != "" {
++			w.Header().Set("Content-Type", "application/problem+json")
++		}
++		w.WriteHeader(status)
++		if _, err := io.WriteString(w, body); err != nil {
++			t.Errorf("write answer: %v", err)
++		}
++	}))
++	t.Cleanup(s.srv.Close)
++	return s
++}
++
++func (s *eeSink) next(t *testing.T) models.EventNotificationSmf {
++	t.Helper()
++	select {
++	case <-s.arrived:
++	case <-time.After(5 * time.Second):
++		t.Fatal("no notification arrived")
++	}
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	n := s.received[len(s.received)-1]
++	if len(n.EventNotifs) != 1 {
++		t.Fatalf("notification %+v, want one event", n)
++	}
++	return n.EventNotifs[0]
++}
++
++func (s *eeSink) count() int {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	return len(s.received)
++}
++
++// quiet waits long enough for a queued notification to have been delivered.
++func (s *eeSink) quiet(t *testing.T, want int) {
++	t.Helper()
++	time.Sleep(200 * time.Millisecond)
++	if got := s.count(); got != want {
++		t.Fatalf("%d notifications, want %d", got, want)
++	}
++}
++
++func disableKafka(t *testing.T) {
++	t.Helper()
++	if factory.SmfConfig.Configuration == nil {
++		t.Skip("no SMF configuration")
++	}
++	previous := factory.SmfConfig.Configuration.KafkaInfo.EnableKafka
++	disabled := false
++	factory.SmfConfig.Configuration.KafkaInfo.EnableKafka = &disabled
++	t.Cleanup(func() { factory.SmfConfig.Configuration.KafkaInfo.EnableKafka = previous })
++}
++
++func eeRequest(sink *eeSink, events ...models.SmfEvent) models.NsmfEventExposure {
++	request := models.NsmfEventExposure{NotifId: "corr-1", NotifUri: sink.srv.URL + "/nnwdaf-callback/v1/smf-events/corr-1"}
++	request.SetAnyUeInd(true)
++	request.SetNfId("8ac0f7c0-0000-4000-8000-000000000002")
++	notifMethod := models.NOTIFICATIONMETHOD_ON_EVENT_DETECTION
++	request.NotifMethod = &notifMethod
++	for _, e := range events {
++		request.EventSubs = append(request.EventSubs, models.EventSubscriptionSmf{Event: e})
++	}
++	return request
++}
++
++func create(t *testing.T, request models.NsmfEventExposure) *models.NsmfEventExposure {
++	t.Helper()
++	created, uri, immediate, problem := CreateEventExposureSubscription(request)
++	if problem != nil {
++		t.Fatalf("create: %+v", problem)
++	}
++	immediate() // what the handler does once the 201 is written
++	if !strings.HasSuffix(uri, "/nsmf-event-exposure/v1/subscriptions/"+created.GetSubId()) {
++		t.Errorf("URI %s does not name subscription %s", uri, created.GetSubId())
++	}
++	t.Cleanup(func() { _ = DeleteEventExposureSubscription(created.GetSubId()) })
++	return created
++}
++
++// session builds an SM context in the shape PDU session establishment leaves it before
++// activation.
++func session(t *testing.T, supi string, id int32, ip string) *smf_context.SMContext {
++	t.Helper()
++	smContext := smf_context.NewSMContext(supi, id)
++	smContext.Supi = supi
++	smContext.Dnn = testDnn
++	smContext.Snssai = &models.Snssai{Sst: 1, Sd: strPtr("010203")}
++	smContext.SelectedPDUSessionType = nasConvert.ModelsToPDUSessionType(models.PDUSESSIONTYPE_IPV4)
++	// UPF-provided, so release does not go to an SMF address pool this test has not set up.
++	smContext.PDUAddress = &smf_context.UeIpAddr{Ip: net.ParseIP(ip), UpfProvided: true}
++	t.Cleanup(func() {
++		if smf_context.GetSMContext(smContext.Ref) != nil {
++			smf_context.RemoveSMContext(smContext.Ref)
++		}
++	})
++	return smContext
++}
++
++func strPtr(s string) *string { return &s }
++
++// activate and setState change the state as fsm.HandleEvent does: without SMLock.
++func activate(smContext *smf_context.SMContext) {
++	smContext.ChangeState(smf_context.SmStateActive)
++}
++
++func setState(smContext *smf_context.SMContext, state smf_context.SMContextState) {
++	smContext.ChangeState(state)
++}
++
++// release does what the release procedure does: the address goes first, then the context.
++func release(smContext *smf_context.SMContext) {
++	smContext.PDUAddress.Ip = net.IPv4zero
++	smf_context.RemoveSMContext(smContext.Ref)
++}
++
++// TS 29.500 §6.6.2: the answer carries the features both ends support. This SMF supports
++// PduSessionStatus (3) only, so ServiceExperience (17) and DnPerformance (18) are dropped.
++func TestEventExposureFeatureNegotiation(t *testing.T) {
++	sink := newEESink(t)
++	for _, tc := range []struct {
++		requested *string
++		want      *string
++	}{
++		{strPtr("30024"), strPtr("4")}, // what the NWDAF sends
++		{strPtr("30004"), strPtr("4")},
++		{strPtr("30000"), strPtr("0")},
++		{strPtr("4"), strPtr("4")},
++		{nil, nil},
++	} {
++		request := eeRequest(sink, models.SMFEVENT_PDU_SES_EST, models.SMFEVENT_UPF_INFO)
++		request.SupportedFeatures = tc.requested
++		created := create(t, request)
++		got := created.SupportedFeatures
++		if (got == nil) != (tc.want == nil) || (got != nil && *got != *tc.want) {
++			t.Errorf("requested %v: supportedFeatures %v, want %v", deref(tc.requested), deref(got), deref(tc.want))
++		}
++	}
++}
++
++func deref(s *string) string {
++	if s == nil {
++		return "<absent>"
++	}
++	return *s
++}
++
++func TestEventExposureValidation(t *testing.T) {
++	sink := newEESink(t)
++	cases := []struct {
++		name   string
++		edit   func(*models.NsmfEventExposure)
++		status int32
++		cause  string
++	}{
++		{"no notifUri", func(r *models.NsmfEventExposure) { r.NotifUri = "" }, 400, utils.CauseMandatoryIeMissing},
++		{"no notifId", func(r *models.NsmfEventExposure) { r.NotifId = "" }, 400, utils.CauseMandatoryIeMissing},
++		{"no events", func(r *models.NsmfEventExposure) { r.EventSubs = nil }, 400, utils.CauseMandatoryIeMissing},
++		{"two targets", func(r *models.NsmfEventExposure) { r.SetSupi("imsi-001010000000001") }, 400, "MANDATORY_IE_INCORRECT"},
++		{"bad features", func(r *models.NsmfEventExposure) { r.SetSupportedFeatures("4G") }, 400, "MANDATORY_IE_INCORRECT"},
++		{"group", func(r *models.NsmfEventExposure) {
++			r.AnyUeInd = nil
++			r.SetGroupId("12345678-001-01-00")
++		}, 501, utils.CauseNotImplemented},
++		{"periodic", func(r *models.NsmfEventExposure) {
++			m := models.NOTIFICATIONMETHOD_PERIODIC
++			r.NotifMethod = &m
++		}, 501, utils.CauseNotImplemented},
++		{"unsupported event", func(r *models.NsmfEventExposure) {
++			r.EventSubs = append(r.EventSubs, models.EventSubscriptionSmf{Event: models.SMFEVENT_QOS_MON})
++		}, 501, utils.CauseNotImplemented},
++	}
++	for _, tc := range cases {
++		t.Run(tc.name, func(t *testing.T) {
++			request := eeRequest(sink, models.SMFEVENT_PDU_SES_EST)
++			tc.edit(&request)
++			_, _, _, problem := CreateEventExposureSubscription(request)
++			if problem == nil {
++				t.Fatal("accepted")
++			}
++			if problem.GetStatus() != tc.status || problem.GetCause() != tc.cause {
++				t.Errorf("%d %s, want %d %s", problem.GetStatus(), problem.GetCause(), tc.status, tc.cause)
++			}
++			if tc.status == 400 && len(problem.InvalidParams) == 0 {
++				t.Error("400 without invalidParams (TS 29.500 §5.2.7.2 NOTE 1)")
++			}
++		})
++	}
++}
++
++// With PduSessionStatus negotiated: PDU_SES_EST once when the session becomes active, not again
++// on later activations, and PDU_SES_REL with the address the session had.
++func TestEventExposureSessionLifecycle(t *testing.T) {
++	disableKafka(t)
++	sink := newEESink(t)
++	request := eeRequest(sink, models.SMFEVENT_PDU_SES_EST, models.SMFEVENT_PDU_SES_REL, models.SMFEVENT_UPF_INFO)
++	request.SetSupportedFeatures("30004")
++	create(t, request)
++
++	supi := "imsi-001010000001001"
++	smContext := session(t, supi, 5, "10.250.0.11")
++	before := time.Now().UTC().Add(-time.Second)
++	activate(smContext)
++	est := sink.next(t)
++	if est.Event != models.SMFEVENT_PDU_SES_EST || est.GetSupi() != supi || est.GetPduSeId() != 5 ||
++		est.GetDnn() != testDnn || est.GetPduSessType() != models.PDUSESSIONTYPE_IPV4 || est.GetIpv4Addr() != "10.250.0.11" {
++		t.Errorf("PDU_SES_EST %+v", est)
++	}
++	if est.TimeStamp.Before(before) {
++		t.Errorf("timeStamp %v is not the time of the event", est.TimeStamp)
++	}
++	if est.Snssai != nil {
++		t.Error("snssai reported without EneNA (TS 29.508 §4.2.2.2 item 13e)")
++	}
++
++	// A modification leaves and re-enters Active; the session was established once.
++	setState(smContext, smf_context.SmStateModify)
++	activate(smContext)
++	release(smContext)
++	rel := sink.next(t)
++	if rel.Event != models.SMFEVENT_PDU_SES_REL || rel.GetPduSeId() != 5 || rel.GetIpv4Addr() != "10.250.0.11" ||
++		rel.GetDnn() != testDnn {
++		t.Errorf("PDU_SES_REL %+v", rel)
++	}
++	sink.quiet(t, 2)
++}
++
++// Without PduSessionStatus, PDU_SES_EST is not reported and PDU_SES_REL carries the session ID
++// only (§4.2.2.2 item 6).
++func TestEventExposureWithoutPduSessionStatus(t *testing.T) {
++	disableKafka(t)
++	sink := newEESink(t)
++	create(t, eeRequest(sink, models.SMFEVENT_PDU_SES_EST, models.SMFEVENT_PDU_SES_REL))
++
++	smContext := session(t, "imsi-001010000001002", 6, "10.250.0.12")
++	activate(smContext)
++	release(smContext)
++	rel := sink.next(t)
++	if rel.Event != models.SMFEVENT_PDU_SES_REL || rel.GetPduSeId() != 6 || rel.Dnn != nil || rel.Ipv4Addr != nil {
++		t.Errorf("PDU_SES_REL %+v, want the session ID only", rel)
++	}
++	sink.quiet(t, 1)
++}
++
++// A session that never became active was not established; its release is not reported.
++func TestEventExposureFailedEstablishment(t *testing.T) {
++	disableKafka(t)
++	sink := newEESink(t)
++	request := eeRequest(sink, models.SMFEVENT_PDU_SES_EST, models.SMFEVENT_PDU_SES_REL)
++	request.SetSupportedFeatures("4")
++	create(t, request)
++	smContext := session(t, "imsi-001010000001003", 7, "10.250.0.13")
++	setState(smContext, smf_context.SmStatePfcpCreatePending)
++	release(smContext)
++	sink.quiet(t, 0)
++}
++
++// ImmeRep without ERIR: the sessions already established are notified after the subscription
++// is created (§4.2.3.2).
++func TestEventExposureImmediateReport(t *testing.T) {
++	disableKafka(t)
++	sink := newEESink(t)
++	smContext := session(t, "imsi-001010000001004", 8, "10.250.0.14")
++	activate(smContext)
++
++	request := eeRequest(sink, models.SMFEVENT_PDU_SES_EST)
++	request.SetSupportedFeatures("4")
++	request.SetSupi("imsi-001010000001004")
++	request.AnyUeInd = nil
++	request.SetImmeRep(true)
++	created := create(t, request)
++	if len(created.EventNotifs) != 0 {
++		t.Error("eventNotifs in the 201 without ERIR")
++	}
++	est := sink.next(t)
++	if est.Event != models.SMFEVENT_PDU_SES_EST || est.GetPduSeId() != 8 {
++		t.Errorf("immediate report %+v", est)
++	}
++	if est.Supi != nil {
++		t.Error("supi reported for a single-UE subscription (§4.2.2.2 item 8)")
++	}
++}
++
++// A subscription for one UE reports that UE's sessions only, within its DNN.
++func TestEventExposureFilters(t *testing.T) {
++	disableKafka(t)
++	sink := newEESink(t)
++	request := eeRequest(sink, models.SMFEVENT_PDU_SES_EST)
++	request.SetSupportedFeatures("4")
++	request.AnyUeInd = nil
++	request.SetSupi("imsi-001010000001005")
++	request.SetDnn(testDnn)
++	create(t, request)
++
++	other := session(t, "imsi-001010000001006", 5, "10.250.0.16")
++	activate(other)
++	otherDnn := session(t, "imsi-001010000001005", 6, "10.250.0.17")
++	otherDnn.Dnn = "ims"
++	activate(otherDnn)
++	target := session(t, "imsi-001010000001005", 5, "10.250.0.15")
++	activate(target)
++	if est := sink.next(t); est.GetIpv4Addr() != "10.250.0.15" {
++		t.Errorf("reported %+v, want the subscribed UE's session", est)
++	}
++	sink.quiet(t, 1)
++}
++
++// maxReportNbr ends the subscription after that many notifications; a 404 from the consumer
++// ends it at once.
++func TestEventExposureEnds(t *testing.T) {
++	disableKafka(t)
++	t.Run("maxReportNbr", func(t *testing.T) {
++		sink := newEESink(t)
++		request := eeRequest(sink, models.SMFEVENT_PDU_SES_EST)
++		request.SetSupportedFeatures("4")
++		request.SetMaxReportNbr(1)
++		created := create(t, request)
++		activate(session(t, "imsi-001010000001007", 5, "10.250.0.18"))
++		sink.next(t)
++		if _, problem := GetEventExposureSubscription(created.GetSubId()); problem == nil {
++			t.Error("subscription outlived its last report")
++		}
++		activate(session(t, "imsi-001010000001008", 5, "10.250.0.19"))
++		sink.quiet(t, 1)
++	})
++	t.Run("consumer 404 without the cause", func(t *testing.T) {
++		// A 404 from something other than the consumer (a proxy, a wrong path) ends nothing.
++		sink := newEESink(t)
++		sink.status = http.StatusNotFound
++		request := eeRequest(sink, models.SMFEVENT_PDU_SES_EST)
++		request.SetSupportedFeatures("4")
++		created := create(t, request)
++		activate(session(t, "imsi-001010000001011", 5, "10.250.0.22"))
++		sink.next(t)
++		time.Sleep(200 * time.Millisecond)
++		if _, problem := GetEventExposureSubscription(created.GetSubId()); problem != nil {
++			t.Error("subscription terminated by a 404 without SUBSCRIPTION_NOT_FOUND")
++		}
++	})
++	t.Run("consumer 404", func(t *testing.T) {
++		sink := newEESink(t)
++		sink.status = http.StatusNotFound
++		sink.body = `{"status":404,"cause":"SUBSCRIPTION_NOT_FOUND"}`
++		request := eeRequest(sink, models.SMFEVENT_PDU_SES_EST)
++		request.SetSupportedFeatures("4")
++		created := create(t, request)
++		activate(session(t, "imsi-001010000001009", 5, "10.250.0.20"))
++		sink.next(t)
++		deadline := time.Now().Add(2 * time.Second)
++		for {
++			if _, problem := GetEventExposureSubscription(created.GetSubId()); problem != nil {
++				break
++			}
++			if time.Now().After(deadline) {
++				t.Fatal("subscription kept after the consumer answered 404")
++			}
++			time.Sleep(10 * time.Millisecond)
++		}
++	})
++	t.Run("expiry", func(t *testing.T) {
++		sink := newEESink(t)
++		request := eeRequest(sink, models.SMFEVENT_PDU_SES_EST)
++		request.SetSupportedFeatures("4")
++		request.SetExpiry(time.Now().Add(-time.Second))
++		created := create(t, request)
++		activate(session(t, "imsi-001010000001010", 5, "10.250.0.21"))
++		sink.quiet(t, 0)
++		if _, problem := GetEventExposureSubscription(created.GetSubId()); problem == nil {
++			t.Error("expired subscription kept")
++		}
++	})
++}
++
++func TestEventExposureReplaceGetDelete(t *testing.T) {
++	sink := newEESink(t)
++	created := create(t, eeRequest(sink, models.SMFEVENT_PDU_SES_REL))
++	id := created.GetSubId()
++
++	replacement := eeRequest(sink, models.SMFEVENT_PDU_SES_REL, models.SMFEVENT_PDU_SES_EST)
++	replacement.SetSupportedFeatures("4")
++	replaced, _, problem := ReplaceEventExposureSubscription(id, replacement)
++	if problem != nil || replaced.GetSubId() != id || replaced.GetSupportedFeatures() != "4" {
++		t.Fatalf("replace: %+v %+v", replaced, problem)
++	}
++	got, problem := GetEventExposureSubscription(id)
++	if problem != nil || len(got.EventSubs) != 2 {
++		t.Fatalf("get after replace: %+v %+v", got, problem)
++	}
++	if problem := DeleteEventExposureSubscription(id); problem != nil {
++		t.Fatalf("delete: %+v", problem)
++	}
++	for name, problem := range map[string]*models.ProblemDetails{
++		"get":     second(GetEventExposureSubscription(id)),
++		"replace": third(ReplaceEventExposureSubscription(id, replacement)),
++		"delete":  DeleteEventExposureSubscription(id),
++	} {
++		if problem == nil || problem.GetStatus() != http.StatusNotFound || problem.GetCause() != "SUBSCRIPTION_NOT_FOUND" {
++			t.Errorf("%s of a deleted subscription: %+v, want 404 SUBSCRIPTION_NOT_FOUND", name, problem)
++		}
++	}
++}
++
++func second[T any](_ T, problem *models.ProblemDetails) *models.ProblemDetails { return problem }
++
++func third[T, U any](_ T, _ U, problem *models.ProblemDetails) *models.ProblemDetails { return problem }
++
++// The bodies the SMF sends carry no explicit nulls: the generated models write one for every
++// unset nullable member, and TS 29.508 allows none of them.
++func TestEventExposureEncodingHasNoNulls(t *testing.T) {
++	notification := models.NsmfEventExposureNotification{NotifId: "corr-1", EventNotifs: []models.EventNotificationSmf{
++		{Event: models.SMFEVENT_PDU_SES_REL, TimeStamp: time.Now().UTC()},
++	}}
++	request := eeRequest(newEESink(t), models.SMFEVENT_PDU_SES_REL)
++	for name, body := range map[string]any{"notification": notification, "subscription": request} {
++		plain, err := json.Marshal(body)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if !strings.Contains(string(plain), "null") {
++			t.Errorf("%s: the models no longer write nulls; EncodeEventExposure may be unnecessary", name)
++		}
++		encoded, err := EncodeEventExposure(body)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if strings.Contains(string(encoded), "null") {
++			t.Errorf("%s: %s", name, encoded)
++		}
++	}
++}
++
++// A UE-requested release gives the address back before the FSM re-enters Active and long
++// before the release state; PDU_SES_REL still carries the address of the established session
++// (TS 29.508 §4.2.2.2 item 6d).
++func TestEventExposureReleaseKeepsEstablishedAddress(t *testing.T) {
++	disableKafka(t)
++	sink := newEESink(t)
++	request := eeRequest(sink, models.SMFEVENT_PDU_SES_EST, models.SMFEVENT_PDU_SES_REL)
++	request.SetSupportedFeatures("4")
++	create(t, request)
++	smContext := session(t, "imsi-001010000001101", 5, "10.250.1.101")
++	activate(smContext)
++	sink.next(t)
++	// HandlePDUSessionReleaseRequest: ReleaseUeIpAddr, then the FSM returns to Active.
++	smContext.PDUAddress.Ip = net.IPv4zero
++	setState(smContext, smf_context.SmStatePfcpModify)
++	activate(smContext)
++	smf_context.RemoveSMContext(smContext.Ref)
++	if rel := sink.next(t); rel.Event != models.SMFEVENT_PDU_SES_REL || rel.GetIpv4Addr() != "10.250.1.101" {
++		t.Errorf("PDU_SES_REL %+v, want the established address", rel)
++	}
++}
++
++// The immediate report does not wait for a session's SMLock, which the SMF holds across
++// network calls (SessionsAnchoredOn has the same reason to use TryLock).
++func TestEventExposureImmediateReportIgnoresSMLock(t *testing.T) {
++	disableKafka(t)
++	sink := newEESink(t)
++	smContext := session(t, "imsi-001010000001102", 5, "10.250.1.102")
++	activate(smContext)
++	smContext.SMLock.Lock()
++	defer smContext.SMLock.Unlock()
++
++	request := eeRequest(sink, models.SMFEVENT_PDU_SES_EST)
++	request.SetSupportedFeatures("4")
++	request.AnyUeInd = nil
++	request.SetSupi("imsi-001010000001102")
++	request.SetImmeRep(true)
++	done := make(chan struct{})
++	go func() {
++		create(t, request)
++		close(done)
++	}()
++	select {
++	case <-done:
++	case <-time.After(2 * time.Second):
++		t.Fatal("subscribing with ImmeRep waited for a session's SMLock")
++	}
++	if est := sink.next(t); est.GetPduSeId() != 5 {
++		t.Errorf("immediate report %+v", est)
++	}
++}
++
++// A session that becomes active between the creation of a subscription and its immediate
++// report is reported once.
++func TestEventExposureNoDuplicateEstablishment(t *testing.T) {
++	disableKafka(t)
++	sink := newEESink(t)
++	request := eeRequest(sink, models.SMFEVENT_PDU_SES_EST)
++	request.SetSupportedFeatures("4")
++	request.SetImmeRep(true)
++	created, _, immediate, problem := CreateEventExposureSubscription(request)
++	if problem != nil {
++		t.Fatal(problem)
++	}
++	t.Cleanup(func() { _ = DeleteEventExposureSubscription(created.GetSubId()) })
++	activate(session(t, "imsi-001010000001103", 5, "10.250.1.103"))
++	sink.next(t)
++	immediate()
++	sink.quiet(t, 1)
++}
++
++// Each subscription has its own sender: a consumer that does not answer holds up only its own
++// notifications.
++func TestEventExposureSlowConsumerIsolated(t *testing.T) {
++	disableKafka(t)
++	stuck, healthy := newEESink(t), newEESink(t)
++	stuck.hold = make(chan struct{})
++	t.Cleanup(func() { close(stuck.hold) })
++	for _, sink := range []*eeSink{stuck, healthy} {
++		request := eeRequest(sink, models.SMFEVENT_PDU_SES_EST)
++		request.SetSupportedFeatures("4")
++		create(t, request)
++	}
++	activate(session(t, "imsi-001010000001104", 5, "10.250.1.104"))
++	activate(session(t, "imsi-001010000001105", 5, "10.250.1.105"))
++	healthy.next(t)
++	healthy.next(t)
++}
++
++// An expired subscription is gone at its expiry, whether or not an event comes.
++func TestEventExposureExpiresWithoutEvents(t *testing.T) {
++	sink := newEESink(t)
++	request := eeRequest(sink, models.SMFEVENT_PDU_SES_REL)
++	request.SetExpiry(time.Now().Add(300 * time.Millisecond))
++	created := create(t, request)
++	if _, err := uuid.Parse(created.GetSubId()); err != nil {
++		t.Errorf("subId %q is not a UUID: a restarted SMF would hand out the same IDs again", created.GetSubId())
++	}
++	time.Sleep(600 * time.Millisecond)
++	for name, problem := range map[string]*models.ProblemDetails{
++		"get": second(GetEventExposureSubscription(created.GetSubId())),
++		"put": third(ReplaceEventExposureSubscription(created.GetSubId(), request)),
++	} {
++		if problem == nil || problem.GetStatus() != http.StatusNotFound {
++			t.Errorf("%s after expiry: %+v, want 404", name, problem)
++		}
++	}
++}
++
++// Sessions change state from the FSM without SMLock while a subscription takes its immediate
++// report. Run with -race.
++func TestEventExposureConcurrentStateChanges(t *testing.T) {
++	disableKafka(t)
++	sink := newEESink(t)
++	sessions := make([]*smf_context.SMContext, 20)
++	for i := range sessions {
++		sessions[i] = session(t, fmt.Sprintf("imsi-0010100000012%02d", i), 5, fmt.Sprintf("10.250.2.%d", i+1))
++	}
++	request := eeRequest(sink, models.SMFEVENT_PDU_SES_EST)
++	request.SetSupportedFeatures("4")
++	request.SetImmeRep(true)
++	var wg sync.WaitGroup
++	for _, smContext := range sessions {
++		wg.Add(1)
++		go func() {
++			defer wg.Done()
++			activate(smContext)
++		}()
++	}
++	create(t, request)
++	wg.Wait()
++	for range sessions {
++		sink.next(t)
++	}
++	sink.quiet(t, len(sessions))
++}
++
++// drain consumes the sink's arrival signals, for tests that do not wait for each notification.
++func (s *eeSink) drain(t *testing.T) {
++	done := make(chan struct{})
++	t.Cleanup(func() { close(done) })
++	go func() {
++		for {
++			select {
++			case <-s.arrived:
++			case <-done:
++				return
++			}
++		}
++	}()
++}
++
++// Subscribe, replace, read and unsubscribe run concurrently with session events (run with
++// -race): every create gets its own ID, every later operation finds its subscription, nothing is
++// left afterwards, and an event after the deletions is reported to nobody.
++func TestEventExposureConcurrentLifecycle(t *testing.T) {
++	disableKafka(t)
++	sink := newEESink(t)
++	sink.drain(t)
++	sessions := make([]*smf_context.SMContext, 10)
++	for i := range sessions {
++		sessions[i] = session(t, fmt.Sprintf("imsi-0010100000013%02d", i), 5, fmt.Sprintf("10.250.3.%d", i+1))
++	}
++	request := eeRequest(sink, models.SMFEVENT_PDU_SES_EST, models.SMFEVENT_PDU_SES_REL)
++	request.SetSupportedFeatures("4")
++	request.SetImmeRep(true)
++	var (
++		mu  sync.Mutex
++		ids = map[string]bool{}
++		wg  sync.WaitGroup
++	)
++	for range 8 {
++		wg.Add(1)
++		go func() {
++			defer wg.Done()
++			for range 25 {
++				created, _, immediate, problem := CreateEventExposureSubscription(request)
++				if problem != nil {
++					t.Errorf("create: %+v", problem)
++					return
++				}
++				immediate()
++				id := created.GetSubId()
++				mu.Lock()
++				if ids[id] {
++					t.Errorf("subscription ID %s given twice", id)
++				}
++				ids[id] = true
++				mu.Unlock()
++				if _, replaced, problem := ReplaceEventExposureSubscription(id, request); problem != nil {
++					t.Errorf("replace %s: %+v", id, problem)
++				} else {
++					replaced()
++				}
++				if _, problem := GetEventExposureSubscription(id); problem != nil {
++					t.Errorf("get %s: %+v", id, problem)
++				}
++				if problem := DeleteEventExposureSubscription(id); problem != nil {
++					t.Errorf("delete %s: %+v", id, problem)
++				}
++			}
++		}()
++	}
++	for _, smContext := range sessions {
++		wg.Add(1)
++		go func() {
++			defer wg.Done()
++			activate(smContext)
++			release(smContext)
++		}()
++	}
++	wg.Wait()
++	for id := range ids {
++		if _, problem := GetEventExposureSubscription(id); problem == nil {
++			t.Errorf("subscription %s left after its delete", id)
++		}
++	}
++	// Notifications queued before the deletes are still sent (the queue is drained), so a later
++	// one is told apart by its UE: one that had no session before.
++	activate(session(t, "imsi-001010000001399", 5, "10.250.3.99"))
++	time.Sleep(500 * time.Millisecond)
++	if n := sink.eventsFor("imsi-001010000001399"); n != 0 {
++		t.Errorf("%d notifications of an event after every subscription was deleted", n)
++	}
++}
++
++// eventsFor counts the received event notifications about supi.
++func (s *eeSink) eventsFor(supi string) int {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	n := 0
++	for _, notification := range s.received {
++		for _, event := range notification.EventNotifs {
++			if event.GetSupi() == supi {
++				n++
++			}
++		}
++	}
++	return n
++}
+diff --git a/service/init.go b/service/init.go
+index cee7be9..559aa17 100644
+--- a/service/init.go
++++ b/service/init.go
+@@ -39,6 +39,7 @@ import (
+ 	"github.com/omec-project/smf/pfcp/udp"
+ 	"github.com/omec-project/smf/pfcp/upf"
+ 	"github.com/omec-project/smf/polling"
++	"github.com/omec-project/smf/producer"
+ 	"github.com/omec-project/util/http2_util"
+ 	utilLogger "github.com/omec-project/util/logger"
+ 	"github.com/urfave/cli/v3"
+@@ -273,6 +274,7 @@ func (smf *SMF) Start() {
+ 			pdusession.AddService(router)
+ 		case models.SERVICENAME_NSMF_EVENT_EXPOSURE:
+ 			eventexposure.AddService(router)
++			producer.EnableEventExposure()
+ 		}
+ 	}
+ 

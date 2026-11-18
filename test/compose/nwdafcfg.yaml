@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
+#
+# NWDAF configuration of the compose suite: config/nwdafcfg.yaml with this compose network,
+# the store enabled, the AMF and SMF as static producers, and short expiries (2 min, renewed
+# half-way) so that renewal shows within the run. Status subscriptions stay off (the default:
+# discovery only).
+info: {version: 1.0.0, description: NWDAF S15 compose configuration}
+configuration:
+  nwdafName: NWDAF
+  plmnList: [{mcc: "001", mnc: "01"}]
+  nrfUri: http://nrf:29510
+  sbi: {scheme: http, bindingIPv4: 0.0.0.0, registerIPv4: nwdaf.s15.test, port: 29520}
+  sbiClient: {timeout: 10s, h2c: true}
+  serviceNameList: [nnwdaf-eventssubscription, nnwdaf-analyticsinfo]
+  nwdafInfo: {servingNfTypeList: [AMF, SMF]}
+  nrf:
+    patchNwdafInfoAfterRegister: true
+    statusSubscriptions: false
+    statusSubscriptionNfTypes: [AMF, SMF]
+    reconcileInterval: 10s
+    registrationRetry: 5s
+  mongodb:
+    enabled: true
+    name: nwdaf
+    url: mongodb://mongo:27017/?replicaSet=rs0
+  dataCollection:
+    startDelay: 2s
+    unsubscribeOnShutdown: true
+    renewBeforeFraction: 0.5
+    amf:
+      enabled: true
+      events:
+        - {type: REGISTRATION_STATE_REPORT, immediateFlag: true}
+        - {type: CONNECTIVITY_STATE_REPORT, immediateFlag: true}
+      anyUe: true
+      trigger: CONTINUOUS
+      requestedExpiry: 2m
+    smf:
+      enabled: true
+      events: [PDU_SES_EST, PDU_SES_REL]
+      anyUe: true
+      requestedExpiry: 2m
+    staticProducers:
+      - {nfType: AMF, nfInstanceId: 5f150000-0000-4000-8000-0000000000a1, apiRoot: "http://amf:29518"}
+      - {nfType: SMF, nfInstanceId: 5f150000-0000-4000-8000-0000000000b1, apiRoot: "http://smf:29502"}
+  metricsPort: 9089
+  shutdownGracePeriod: 20s
+logger: {NWDAF: {debugLevel: info}}

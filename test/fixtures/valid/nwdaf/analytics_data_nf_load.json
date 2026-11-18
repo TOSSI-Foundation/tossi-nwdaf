@@ -1,0 +1,11 @@
+{
+  "timeStampGen": "2026-10-10T12:00:00Z",
+  "nfLoadLevelInfos": [
+    {
+      "nfType": "SMF",
+      "nfInstanceId": "c4d5e6f7-0819-4a2b-8c3d-4e5f60718293",
+      "nfLoadLevelAverage": 12,
+      "nfLoadLevelpeak": 30
+    }
+  ]
+}

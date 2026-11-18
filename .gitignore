@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
+
+# Build output
+/bin/
+/.coverage/
+/build/
+
+# 3GPP material is fetched at build time and never committed (see api/3gpp/rel-18/PROVENANCE.md)
+/api/3gpp/rel-18/yaml/
+
+# Code generated from the 3GPP YAMLs is a build artifact (make generate)
+/internal/models/gen/*.gen.go
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+*.log
+vendor/
+
+# Local working material that is not part of the repository
+/docs/
+/PROJECT_NWDAF_SDCORE_HISTORY.md
+/sdcore_status_cmds.md
+/graphify-out/
+/pristine/
+/SD-Core_NWDAF_Architecture.png
+/scripts/render-phase2-diagram.sh
+/tools/png2jpeg/

@@ -1,0 +1,24 @@
+{
+  "eventSubscriptions": [
+    {
+      "event": "NF_LOAD",
+      "nfTypes": [
+        "AMF",
+        "SMF"
+      ],
+      "nfLoadLvlThds": [
+        {
+          "nfLoadLevel": 70
+        }
+      ],
+      "matchingDir": "ASCENDING",
+      "notificationMethod": "THRESHOLD"
+    }
+  ],
+  "evtReq": {
+    "immRep": true
+  },
+  "notificationURI": "https://consumer.example/notify",
+  "notifCorrId": "corr-1",
+  "supportedFeatures": "40"
+}

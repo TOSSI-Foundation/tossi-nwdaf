@@ -1,0 +1,11 @@
+notification POST /nwdaf-notify/1
+[
+  {
+    "notifCorrId": "corr-1",
+    "eventNotifications": [
+      {
+        "event": "UE_MOBILITY"
+      }
+    ]
+  }
+]

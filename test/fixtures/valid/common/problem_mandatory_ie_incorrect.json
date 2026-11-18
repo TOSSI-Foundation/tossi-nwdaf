@@ -1,0 +1,12 @@
+{
+  "title": "Bad Request",
+  "status": 400,
+  "cause": "MANDATORY_IE_INCORRECT",
+  "detail": "analytics event not supported by this NWDAF",
+  "invalidParams": [
+    {
+      "param": "/eventSubscriptions/0/event",
+      "reason": "analytics event not supported by this NWDAF"
+    }
+  ]
+}

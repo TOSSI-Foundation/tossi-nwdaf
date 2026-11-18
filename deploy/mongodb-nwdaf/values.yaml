@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
+#
+# A MongoDB for the NWDAF alone, with authentication, so that raw notifications carrying SUPIs
+# are never stored in SD-Core's shared, unauthenticated rs0. Values for the Bitnami mongodb
+# chart 16.5.45, the chart and image the SD-Core 5.0.0 release already uses for rs0 (no new
+# chart, no new image).
+# Procedure, checks and rollback: README.md in this directory.
+fullnameOverride: nwdaf-mongodb
+architecture: replicaset # like rs0: majority writes and retryable writes behave as in production
+replicaCount: 1
+replicaSetName: rsnwdaf
+arbiter:
+  enabled: false
+hidden:
+  enabled: false
+image:
+  repository: bitnamilegacy/mongodb # the rs0 image (sd-core 5.0.0 values); the chart's tag
+auth:
+  enabled: true
+  rootUser: root
+  # One user, readWrite on database nwdaf only (the chart's initialisation creates it).
+  usernames: [nwdaf]
+  databases: [nwdaf]
+  # Secret created by the procedure, never in Git: mongodb-root-password, mongodb-passwords
+  # (the nwdaf user's), mongodb-replica-set-key.
+  existingSecret: nwdaf-mongodb-auth
+# No PVC by default (a cluster without a StorageClass): emptyDir, as rs0. Data survives
+# container restarts and NWDAF restarts, not deletion of this pod. For a persistent volume, add
+# values-persistence-phase3.yaml.
+persistence:
+  enabled: false
+# Longer probe timeouts than the chart defaults (10 s / 5 s), which made mongosh probes fail
+# and the pod restart on a CPU-saturated host.
+livenessProbe:
+  timeoutSeconds: 30
+readinessProbe:
+  timeoutSeconds: 15
+networkPolicy:
+  enabled: true
+  allowExternal: false
+  allowExternalEgress: false
+  # Only the NWDAF pod of the sd-core release in aether-5gc may connect.
+  ingressNSMatchLabels:
+    kubernetes.io/metadata.name: aether-5gc
+  ingressNSPodMatchLabels:
+    app: nwdaf
+serviceAccount:
+  create: false
+resourcesPreset: "none"
+resources:
+  requests:
+    cpu: "2" # the first-boot initialisation timed out with 500m on a loaded host
+    memory: 512Mi
+  limits:
+    cpu: "2" # one mongosh probe must not be throttled past its timeout
+    memory: 1Gi

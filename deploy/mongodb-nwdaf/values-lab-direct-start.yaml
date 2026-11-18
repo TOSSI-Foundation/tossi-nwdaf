@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
+#
+# Overlay for a heavily loaded host, on top of values.yaml. There, the Bitnami first-boot step
+# "Creating root user" can fail every time: it is a mongosh call with a 2 s server selection
+# timeout and no retry. This overlay starts mongod directly, with the same replica set, keyfile
+# and access control; init-direct.sh then initializes it through kubectl exec (rs.initiate,
+# root user, nwdaf user) with 60 s timeouts. Chart, image, Secrets, NetworkPolicy and storage
+# are unchanged; the probes are TCP probes (below).
+command: ["/bin/bash", "-ec"]
+args:
+  - >-
+    install -m 400 /opt/bitnami/mongodb/secrets/mongodb-replica-set-key /opt/bitnami/mongodb/conf/keyfile &&
+    mkdir -p /bitnami/mongodb/data/db &&
+    exec /opt/bitnami/mongodb/bin/mongod --dbpath /bitnami/mongodb/data/db --port 27017 --bind_ip_all
+    --replSet rsnwdaf --keyFile /opt/bitnami/mongodb/conf/keyfile --auth
+# TCP probes instead of the chart's mongosh probes. Each mongosh probe costs several CPU-seconds
+# on a loaded host and adds to the load that makes a replica set flap. The NWDAF checks the
+# database itself (nwdaf_mongodb_up, readiness.mongoLossTolerance). values-lab-self-init.yaml
+# avoids kubectl exec altogether and is the recommended start.
+customLivenessProbe:
+  tcpSocket:
+    port: mongodb
+  initialDelaySeconds: 30
+  periodSeconds: 20
+  timeoutSeconds: 10
+  failureThreshold: 6
+customReadinessProbe:
+  tcpSocket:
+    port: mongodb
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 10
+  failureThreshold: 6

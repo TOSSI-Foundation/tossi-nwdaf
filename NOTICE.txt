@@ -1,0 +1,16 @@
+SD-Core NWDAF
+Copyright 2026 coRAN LABS Private Limited
+
+This product is licensed under the Apache License, Version 2.0 (LICENSES/Apache-2.0.txt).
+
+Configuration files .golangci.yml and .pre-commit-config.yaml are derived from
+omec-project/amf, Copyright 2025 Intel Corporation, licensed under Apache-2.0.
+
+3GPP material
+-------------
+The 3GPP OpenAPI specification files used to build and test this product are
+(c) 3GPP Organizational Partners (ARIB, ATIS, CCSA, ETSI, TSDSI, TTA, TTC), all rights
+reserved. They are not part of this repository: they are downloaded at build time from
+the 3GPP Forge at a pinned commit and verified by SHA-256 (see
+api/3gpp/rel-18/PROVENANCE.md). Code generated from them is a build artifact and is
+not committed.

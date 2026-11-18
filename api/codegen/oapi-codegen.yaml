@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
+#
+# oapi-codegen v2 configuration: Go types only, from the bundle written by tools/apibundle.
+# Pruning is skipped because the bundle already contains only reachable schemas.
+package: gen
+generate:
+  models: true
+output-options:
+  skip-prune: true

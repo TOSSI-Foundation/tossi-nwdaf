@@ -1,0 +1,67 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
+#
+# Compose suite: a single-node MongoDB replica set, the real SD-Core NRF (rel-3.1.2, by
+# digest), the SD-Core AMF and SMF images with the Event Exposure changes, and the NWDAF image.
+# The AMF and SMF run without webui, so they do not register in the NRF; the NWDAF reaches them
+# as static producers. Every image must already be in the local Docker store: nothing is
+# pulled. Ports are published on loopback only. Driven by scripts/compose.sh and
+# `make compose-test`.
+name: nwdaf-s15
+
+services:
+  mongo:
+    image: mongo@sha256:951c2ff9fc6bdb6cb89b1dfea4a0e8ae3ee4fb287c0bf579b2bba54c7803f75d # 8.2.11
+    pull_policy: never
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval",
+             "try { quit(rs.status().ok ? 0 : 1) } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'mongo:27017'}]}); quit(1) }"]
+      interval: 5s
+      timeout: 60s
+      retries: 60
+      start_period: 10s
+    ports: ["127.0.0.1:27417:27017"]
+
+  nrf:
+    image: ghcr.io/omec-project/5gc-nrf@sha256:b8896e2f07b3ded63ed5e275563e7d4d82941501c5b20c828f31c10612929620 # rel-3.1.2
+    pull_policy: never
+    command: ["nrf", "--cfg", "/opt/nrfcfg.yaml"]
+    volumes: ["./nrfcfg.yaml:/opt/nrfcfg.yaml:ro"]
+    depends_on:
+      mongo: {condition: service_healthy}
+    ports: ["127.0.0.1:29710:29510"]
+
+  amf:
+    image: ${S15_AMF_IMAGE:?S15_AMF_IMAGE}
+    pull_policy: never
+    command: ["amf", "-cfg", "/opt/amfcfg.yaml"]
+    volumes: ["./amfcfg.yaml:/opt/amfcfg.yaml:ro"]
+    depends_on: [nrf]
+
+  smf:
+    image: ${S15_SMF_IMAGE:?S15_SMF_IMAGE}
+    pull_policy: never
+    command: ["smf", "-cfg", "/opt/smfcfg.yaml", "-uerouting", "/opt/uerouting.yaml"]
+    volumes: ["./smfcfg.yaml:/opt/smfcfg.yaml:ro", "./uerouting.yaml:/opt/uerouting.yaml:ro"]
+    depends_on: [nrf]
+    # Published so that the test can read SMF subscriptions back (GET), as the NWDAF does.
+    ports: ["127.0.0.1:29702:29502"]
+
+  nwdaf:
+    image: ${S15_NWDAF_IMAGE:?S15_NWDAF_IMAGE}
+    pull_policy: never
+    command: ["nwdaf", "-cfg", "/opt/nwdafcfg.yaml"]
+    environment:
+      NF_ID: 5f150000-0000-4000-8000-000000000015 # stable across restarts, as in the chart
+    volumes: ["./nwdafcfg.yaml:/opt/nwdafcfg.yaml:ro"]
+    depends_on:
+      mongo: {condition: service_healthy}
+      nrf: {condition: service_started}
+      amf: {condition: service_started}
+      smf: {condition: service_started}
+    networks:
+      default:
+        aliases: [nwdaf.s15.test] # registerIPv4 must be a dotted FQDN (TS 29.571 Fqdn)
+    stop_grace_period: 30s
+    ports: ["127.0.0.1:29720:29520", "127.0.0.1:29789:9089"]

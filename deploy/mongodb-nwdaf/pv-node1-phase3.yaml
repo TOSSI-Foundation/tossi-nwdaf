@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
+#
+# A local PersistentVolume for values-persistence-phase3.yaml, on one node (here node1: set
+# the node's kubernetes.io/hostname below), reserved for the dedicated MongoDB's claim
+# (claimRef) and kept after the claim is deleted (Retain). It is the only cluster-scoped object
+# of the store. Create the directory beforehand on that node:
+#   sudo install -d -o 1001 -g 1001 -m 0700 /var/lib/nwdaf-mongodb
+# (1001: the Bitnami image's user and the chart's fsGroup).
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: nwdaf-mongodb-datadir-0
+  labels:
+    app.kubernetes.io/name: nwdaf-mongodb
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  volumeMode: Filesystem
+  claimRef:
+    namespace: nwdaf-store
+    name: datadir-nwdaf-mongodb-0
+  local:
+    path: /var/lib/nwdaf-mongodb
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [node1]

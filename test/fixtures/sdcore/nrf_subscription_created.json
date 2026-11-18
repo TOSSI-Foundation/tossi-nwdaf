@@ -1,0 +1,11 @@
+{
+  "nfStatusNotificationUri": "https://nwdaf.aether-5gc.svc.cluster.local:29520/nnwdaf-callback/v1/nf-status-notify",
+  "subscrCond": {
+    "nfType": "AMF"
+  },
+  "subscriptionId": "0b6c0f0e-7a5d-4c1b-9e2f-3a4b5c6d7e8f",
+  "reqNfType": "NWDAF",
+  "onboardingCapability": false,
+  "completeProfileSubscription": false
+}
+

@@ -1,0 +1,17 @@
+// SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+//
+// SPDX-License-Identifier: Apache-2.0
+//
+
+package memory
+
+import (
+	"testing"
+
+	"github.com/Mragankk/sdcore-nwdaf/internal/store"
+	"github.com/Mragankk/sdcore-nwdaf/internal/store/storetest"
+)
+
+func TestContract(t *testing.T) {
+	storetest.Run(t, func(*testing.T) store.Store { return New(Options{}) })
+}

@@ -1,0 +1,100 @@
+SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+SPDX-License-Identifier: Apache-2.0
+
+Optional full image reference per SD-Core control-plane NF: config.<nf>.image for the AMF, SMF,
+AUSF, UDM, UDR, PCF and NSSF. When set it replaces images.repository + images.tags.<nf> for that
+NF only (as config.nwdaf.image does for the NWDAF), so one NF can run an image from another
+registry. Unset (the default), every Deployment renders exactly as before.
+Apply in the repository root with: git apply <this file>
+
+diff --git a/5g-control-plane/templates/deployment-amf.yaml b/5g-control-plane/templates/deployment-amf.yaml
+index 181efca..115a5ed 100644
+--- a/5g-control-plane/templates/deployment-amf.yaml
++++ b/5g-control-plane/templates/deployment-amf.yaml
+@@ -55,7 +55,7 @@ spec:
+       {{ end }}
+       containers:
+       - name: amf
+-        image: {{ .Values.images.repository }}{{ .Values.images.tags.amf }}
++        image: {{ .Values.config.amf.image | default (printf "%s%s" .Values.images.repository .Values.images.tags.amf) }}
+         imagePullPolicy: {{ .Values.images.pullPolicy }}
+       {{ if .Values.config.coreDump.enabled }}
+         securityContext:
+diff --git a/5g-control-plane/templates/deployment-ausf.yaml b/5g-control-plane/templates/deployment-ausf.yaml
+index fa7ce7d..e143293 100644
+--- a/5g-control-plane/templates/deployment-ausf.yaml
++++ b/5g-control-plane/templates/deployment-ausf.yaml
+@@ -53,7 +53,7 @@ spec:
+       {{ end }}
+       containers:
+       - name: ausf
+-        image: {{ .Values.images.repository }}{{ .Values.images.tags.ausf }}
++        image: {{ .Values.config.ausf.image | default (printf "%s%s" .Values.images.repository .Values.images.tags.ausf) }}
+         imagePullPolicy: {{ .Values.images.pullPolicy }}
+       {{ if .Values.config.coreDump.enabled }}
+         securityContext:
+diff --git a/5g-control-plane/templates/deployment-nssf.yaml b/5g-control-plane/templates/deployment-nssf.yaml
+index 4a0e8b2..108015c 100644
+--- a/5g-control-plane/templates/deployment-nssf.yaml
++++ b/5g-control-plane/templates/deployment-nssf.yaml
+@@ -53,7 +53,7 @@ spec:
+       {{ end }}
+       containers:
+       - name: nssf
+-        image: {{ .Values.images.repository }}{{ .Values.images.tags.nssf }}
++        image: {{ .Values.config.nssf.image | default (printf "%s%s" .Values.images.repository .Values.images.tags.nssf) }}
+         imagePullPolicy: {{ .Values.images.pullPolicy }}
+       {{ if .Values.config.coreDump.enabled }}
+         securityContext:
+diff --git a/5g-control-plane/templates/deployment-pcf.yaml b/5g-control-plane/templates/deployment-pcf.yaml
+index a57aa41..b6d0510 100644
+--- a/5g-control-plane/templates/deployment-pcf.yaml
++++ b/5g-control-plane/templates/deployment-pcf.yaml
+@@ -53,7 +53,7 @@ spec:
+       {{ end }}
+       containers:
+       - name: pcf
+-        image: {{ .Values.images.repository }}{{ .Values.images.tags.pcf }}
++        image: {{ .Values.config.pcf.image | default (printf "%s%s" .Values.images.repository .Values.images.tags.pcf) }}
+         imagePullPolicy: {{ .Values.images.pullPolicy }}
+       {{ if .Values.config.coreDump.enabled }}
+         securityContext:
+diff --git a/5g-control-plane/templates/deployment-smf.yaml b/5g-control-plane/templates/deployment-smf.yaml
+index f3d9044..e83db13 100644
+--- a/5g-control-plane/templates/deployment-smf.yaml
++++ b/5g-control-plane/templates/deployment-smf.yaml
+@@ -55,7 +55,7 @@ spec:
+       {{ end }}
+       containers:
+       - name: smf
+-        image: {{ .Values.images.repository }}{{ .Values.images.tags.smf }}
++        image: {{ .Values.config.smf.image | default (printf "%s%s" .Values.images.repository .Values.images.tags.smf) }}
+         imagePullPolicy: {{ .Values.images.pullPolicy }}
+       {{ if .Values.config.coreDump.enabled }}
+         securityContext:
+diff --git a/5g-control-plane/templates/deployment-udm.yaml b/5g-control-plane/templates/deployment-udm.yaml
+index 0abfb74..9d68d77 100644
+--- a/5g-control-plane/templates/deployment-udm.yaml
++++ b/5g-control-plane/templates/deployment-udm.yaml
+@@ -57,7 +57,7 @@ spec:
+       {{ end }}
+       containers:
+       - name: udm
+-        image: {{ .Values.images.repository }}{{ .Values.images.tags.udm }}
++        image: {{ .Values.config.udm.image | default (printf "%s%s" .Values.images.repository .Values.images.tags.udm) }}
+         imagePullPolicy: {{ .Values.images.pullPolicy }}
+       {{ if .Values.config.coreDump.enabled }}
+         securityContext:
+diff --git a/5g-control-plane/templates/deployment-udr.yaml b/5g-control-plane/templates/deployment-udr.yaml
+index 84b1ec5..b0e7f2f 100644
+--- a/5g-control-plane/templates/deployment-udr.yaml
++++ b/5g-control-plane/templates/deployment-udr.yaml
+@@ -53,7 +53,7 @@ spec:
+       {{ end }}
+       containers:
+       - name: udr
+-        image: {{ .Values.images.repository }}{{ .Values.images.tags.udr }}
++        image: {{ .Values.config.udr.image | default (printf "%s%s" .Values.images.repository .Values.images.tags.udr) }}
+         imagePullPolicy: {{ .Values.images.pullPolicy }}
+       {{ if .Values.config.coreDump.enabled }}
+         securityContext:

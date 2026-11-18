@@ -1,0 +1,39 @@
+{
+  "event": "NF_PROFILE_CHANGED",
+  "nfInstanceUri": "https://nrf:29510/nnrf-nfm/v1/nf-instances/c4d5e6f7-0819-4a2b-8c3d-4e5f60718293",
+  "nfProfile": {
+    "nfInstanceId": "c4d5e6f7-0819-4a2b-8c3d-4e5f60718293",
+    "nfType": "SMF",
+    "nfStatus": "REGISTERED",
+    "plmnList": [
+      {
+        "mcc": "001",
+        "mnc": "01"
+      }
+    ],
+    "ipv4Addresses": [
+      "10.42.0.17"
+    ],
+    "nfServiceList": {
+      "svc-ee": {
+        "serviceInstanceId": "svc-ee",
+        "serviceName": "nsmf-event-exposure",
+        "versions": [
+          {
+            "apiVersionInUri": "v1",
+            "apiFullVersion": "1.3.2"
+          }
+        ],
+        "scheme": "https",
+        "nfServiceStatus": "REGISTERED",
+        "fqdn": "smf.aether-5gc.svc.cluster.local",
+        "ipEndPoints": [
+          {
+            "transport": "TCP",
+            "port": 29502
+          }
+        ]
+      }
+    }
+  }
+}

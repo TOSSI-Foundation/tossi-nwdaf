@@ -1,0 +1,7 @@
+{
+  "nfStatusNotificationUri": "https://nwdaf:29520/nnwdaf-callback/v1/nf-status-notify",
+  "subscrCond": {
+    "nfType": "SMF"
+  },
+  "subscriptionId": "0b6c0f0e7a5d4c1b9e2f3a4b5c6d7e8f"
+}

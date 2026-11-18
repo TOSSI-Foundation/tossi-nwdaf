@@ -1,0 +1,1622 @@
+From 0c2086b500120c1fa2e0b679e61117a486e3d11e Mon Sep 17 00:00:00 2001
+From: Mragank Gautam <mragankgautam17@gmail.com>
+Date: Wed, 28 Oct 2026 05:54:43 +0000
+Subject: [PATCH 2/4] Notify registration and connectivity state changes
+
+Namf_EventExposure subscriptions to REGISTRATION_STATE_REPORT and
+CONNECTIVITY_STATE_REPORT now get notifications (TS 29.518 AmfEventNotification)
+when a UE registers, deregisters, connects or goes idle, with immediate
+reports, maxReports, expiry and ONE_TIME honoured. An update of the expiry
+is answered with the new expiry.
+---
+ context/amf_ue.go                   |  12 +-
+ context/event_hook.go               |  35 ++
+ context/ran_ue.go                   |   6 +-
+ gmm/event_report_test.go            |  77 +++
+ gmm/message/send.go                 |   4 +
+ gmm/sm.go                           |   7 +
+ ngap/handler.go                     |   1 +
+ producer/callback/event_exposure.go |  39 ++
+ producer/event_exposure.go          |  37 ++
+ producer/event_notify.go            | 379 +++++++++++++
+ producer/event_notify_test.go       | 788 ++++++++++++++++++++++++++++
+ service/init.go                     |   2 +
+ 12 files changed, 1384 insertions(+), 3 deletions(-)
+ create mode 100644 context/event_hook.go
+ create mode 100644 gmm/event_report_test.go
+ create mode 100644 producer/callback/event_exposure.go
+ create mode 100644 producer/event_notify.go
+ create mode 100644 producer/event_notify_test.go
+
+diff --git a/context/amf_ue.go b/context/amf_ue.go
+index 8956845..5a18764 100644
+--- a/context/amf_ue.go
++++ b/context/amf_ue.go
+@@ -877,9 +877,13 @@ func (ue *AmfUe) Remove() {
+ 
+ func (ue *AmfUe) DetachRanUe(anType models.AccessType) {
+ 	ue.Mutex.Lock()
+-	defer ue.Mutex.Unlock()
+-
++	_, attached := ue.RanUe[anType]
+ 	delete(ue.RanUe, anType)
++	ue.Mutex.Unlock()
++
++	if attached {
++		ReportUeEvent(ue, models.AMFEVENTTYPE_CONNECTIVITY_STATE_REPORT)
++	}
+ }
+ 
+ func (ue *AmfUe) GetRanUe(anType models.AccessType) *RanUe {
+@@ -908,6 +912,10 @@ func (ue *AmfUe) AttachRanUe(ranUe *RanUe) {
+ 	ue.updateAttachedRanUeLogs(ranUe)
+ 	ue.Mutex.Unlock()
+ 
++	// Replacing one live RanUe with another is no CM change, and the report is not repeated; a
++	// UE restored from the database has a placeholder entry, so the old entry alone does not tell.
++	ReportUeEvent(ue, models.AMFEVENTTYPE_CONNECTIVITY_STATE_REPORT)
++
+ 	if oldRanUe != nil {
+ 		go func(oldRanUe, newRanUe *RanUe, anType models.AccessType) {
+ 			time.Sleep(time.Second * 2)
+diff --git a/context/event_hook.go b/context/event_hook.go
+new file mode 100644
+index 0000000..9e1ec93
+--- /dev/null
++++ b/context/event_hook.go
+@@ -0,0 +1,35 @@
++// SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
++// SPDX-License-Identifier: Apache-2.0
++
++package context
++
++import (
++	"sync/atomic"
++
++	"github.com/omec-project/openapi/v2/models"
++)
++
++// UeEventHook is told that a UE's state changed in a way an Namf_EventExposure event
++// reports (TS 29.518 §5.3.2.4). The context and gmm packages raise these; the producer
++// package, which owns the subscriptions and the Notify sender, installs the hook. It goes
++// through here because producer imports gmm, so gmm cannot call into producer directly.
++type UeEventHook func(ue *AmfUe, eventType models.AmfEventType)
++
++var ueEventHook atomic.Pointer[UeEventHook]
++
++// SetUeEventHook installs the hook ReportUeEvent calls; nil removes it.
++func SetUeEventHook(hook UeEventHook) {
++	if hook == nil {
++		ueEventHook.Store(nil)
++		return
++	}
++	ueEventHook.Store(&hook)
++}
++
++// ReportUeEvent passes a state change to the installed hook, if any. Callers must not hold
++// ue.Mutex: the hook reads the UE through its locking accessors.
++func ReportUeEvent(ue *AmfUe, eventType models.AmfEventType) {
++	if hook := ueEventHook.Load(); hook != nil && ue != nil {
++		(*hook)(ue, eventType)
++	}
++}
+diff --git a/context/ran_ue.go b/context/ran_ue.go
+index facb68f..87df57d 100644
+--- a/context/ran_ue.go
++++ b/context/ran_ue.go
+@@ -99,11 +99,15 @@ func (ranUe *RanUe) Remove() error {
+ 	}
+ 	if amfUe := ranUe.GetAmfUe(); amfUe != nil {
+ 		amfUe.Mutex.Lock()
+-		if amfUe.RanUe[ran.AnType] == ranUe {
++		detached := amfUe.RanUe[ran.AnType] == ranUe
++		if detached {
+ 			delete(amfUe.RanUe, ran.AnType)
+ 		}
+ 		ranUe.DetachAmfUeIf(amfUe)
+ 		amfUe.Mutex.Unlock()
++		if detached {
++			ReportUeEvent(amfUe, models.AMFEVENTTYPE_CONNECTIVITY_STATE_REPORT)
++		}
+ 	}
+ 
+ 	ran.ranStateMu.Lock()
+diff --git a/gmm/event_report_test.go b/gmm/event_report_test.go
+new file mode 100644
+index 0000000..85b8868
+--- /dev/null
++++ b/gmm/event_report_test.go
+@@ -0,0 +1,77 @@
++// SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
++// SPDX-License-Identifier: Apache-2.0
++
++package gmm
++
++import (
++	ctxt "context"
++	"slices"
++	"sync"
++	"testing"
++
++	"github.com/omec-project/amf/context"
++	"github.com/omec-project/openapi/v2/models"
++	"github.com/omec-project/util/fsm"
++	"go.uber.org/zap"
++)
++
++// Entering Registered or Deregistered is what a REGISTRATION_STATE_REPORT reports
++// (TS 29.518 §6.2.6.3.3); both entries have to reach the event hook, and the Registered one
++// also offers a CONNECTIVITY_STATE_REPORT for a UE that connected before it had a SUPI.
++func TestRegistrationStateChangesReachTheEventHook(t *testing.T) {
++	disableKafkaForRelayTest(t)
++
++	var mu sync.Mutex
++	var raised []models.AmfEventType
++	context.SetUeEventHook(func(_ *context.AmfUe, eventType models.AmfEventType) {
++		mu.Lock()
++		raised = append(raised, eventType)
++		mu.Unlock()
++	})
++	t.Cleanup(func() { context.SetUeEventHook(nil) })
++
++	accessType := models.ACCESSTYPE__3_GPP_ACCESS
++	// What the callbacks touch: ClearRegistrationRequestData reads the RanUe map and replaces the
++	// ongoing procedure, logging the one it replaces; DeregistrationAcceptEvent sets ue.State.
++	state := fsm.NewState(context.Deregistered)
++	ue := &context.AmfUe{
++		Supi:   "imsi-001010000009901",
++		GmmLog: zap.NewNop().Sugar(),
++		RanUe:  make(map[models.AccessType]*context.RanUe),
++		OnGoing: map[models.AccessType]*context.OnGoingProcedureWithPrio{
++			accessType: {Procedure: context.OnGoingProcedureNothing},
++		},
++		State: map[models.AccessType]*fsm.State{accessType: state},
++	}
++	args := fsm.ArgsType{ArgAmfUe: ue, ArgAccessType: accessType}
++
++	steps := []struct {
++		from  fsm.StateType
++		event fsm.EventType
++		want  []models.AmfEventType
++	}{
++		{context.ContextSetup, ContextSetupSuccessEvent, []models.AmfEventType{
++			models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT, models.AMFEVENTTYPE_CONNECTIVITY_STATE_REPORT,
++		}},
++		// SetDeregisteredState reports, and so does the Deregistered entry; the notifier sends
++		// one report, as the second repeats the state.
++		{context.DeregistrationInitiated, DeregistrationAcceptEvent, []models.AmfEventType{
++			models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT, models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT,
++		}},
++	}
++	for _, step := range steps {
++		mu.Lock()
++		raised = nil
++		mu.Unlock()
++		state.Set(step.from)
++		if err := GmmFSM.SendEvent(ctxt.Background(), state, step.event, args); err != nil {
++			t.Fatalf("%s from %s: %v", step.event, step.from, err)
++		}
++		mu.Lock()
++		got := slices.Clone(raised)
++		mu.Unlock()
++		if !slices.Equal(got, step.want) {
++			t.Errorf("%s from %s raised %v, want %v", step.event, step.from, got, step.want)
++		}
++	}
++}
+diff --git a/gmm/message/send.go b/gmm/message/send.go
+index 0116cc7..28c2fae 100644
+--- a/gmm/message/send.go
++++ b/gmm/message/send.go
+@@ -360,6 +360,7 @@ func SendDeregistrationRequest(ue *context.RanUe, accessType uint8, reRegistrati
+ 					}
+ 					amfUe.State[models.ACCESSTYPE__3_GPP_ACCESS].Set(context.Deregistered)
+ 					amfUe.PublishUeCtxtInfoOnRemoval(models.ACCESSTYPE__3_GPP_ACCESS)
++					context.ReportUeEvent(amfUe, models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT)
+ 					amfUe.Remove()
+ 				})
+ 			case nasMessage.AccessTypeNon3GPP:
+@@ -372,6 +373,7 @@ func SendDeregistrationRequest(ue *context.RanUe, accessType uint8, reRegistrati
+ 					}
+ 					amfUe.State[models.ACCESSTYPE_NON_3_GPP_ACCESS].Set(context.Deregistered)
+ 					amfUe.PublishUeCtxtInfoOnRemoval(models.ACCESSTYPE_NON_3_GPP_ACCESS)
++					context.ReportUeEvent(amfUe, models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT)
+ 					amfUe.Remove()
+ 				})
+ 			default:
+@@ -387,6 +389,7 @@ func SendDeregistrationRequest(ue *context.RanUe, accessType uint8, reRegistrati
+ 					amfUe.State[models.ACCESSTYPE__3_GPP_ACCESS].Set(context.Deregistered)
+ 					amfUe.State[models.ACCESSTYPE_NON_3_GPP_ACCESS].Set(context.Deregistered)
+ 					amfUe.PublishUeCtxtInfoOnRemoval(models.ACCESSTYPE__3_GPP_ACCESS)
++					context.ReportUeEvent(amfUe, models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT)
+ 					amfUe.Remove()
+ 				})
+ 			}
+@@ -463,6 +466,7 @@ func SendRegistrationAccept(
+ 			// TS 24.501 5.5.1.2.8 case c, 5.5.1.3.8 case c
+ 			ue.State[anType].Set(context.Registered)
+ 			ue.ClearRegistrationRequestData(anType)
++			context.ReportUeEvent(ue, models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT)
+ 		})
+ 	}
+ }
+diff --git a/gmm/sm.go b/gmm/sm.go
+index 5455aa8..54949e5 100644
+--- a/gmm/sm.go
++++ b/gmm/sm.go
+@@ -29,6 +29,7 @@ func DeRegistered(ctx ctxt.Context, state *fsm.State, event fsm.EventType, args
+ 		accessType := args[ArgAccessType].(models.AccessType)
+ 		amfUe.ClearRegistrationRequestData(accessType)
+ 		amfUe.GmmLog.Debugln("EntryEvent at GMM State[DeRegistered]")
++		context.ReportUeEvent(amfUe, models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT)
+ 	case GmmMessageEvent:
+ 		amfUe := args[ArgAmfUe].(*context.AmfUe)
+ 		procedureCode := args[ArgProcedureCode].(int64)
+@@ -82,6 +83,9 @@ func Registered(ctx ctxt.Context, state *fsm.State, event fsm.EventType, args fs
+ 		// store context in DB. Registration procedure is complete.
+ 		amfUe.PublishUeCtxtInfo(accessType)
+ 		context.StoreContextInDB(amfUe)
++		context.ReportUeEvent(amfUe, models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT)
++		// A UE first seen without a SUPI could not be reported when it connected.
++		context.ReportUeEvent(amfUe, models.AMFEVENTTYPE_CONNECTIVITY_STATE_REPORT)
+ 	case GmmMessageEvent:
+ 		amfUe := args[ArgAmfUe].(*context.AmfUe)
+ 		procedureCode := args[ArgProcedureCode].(int64)
+@@ -547,6 +551,7 @@ func ContextSetup(ctx ctxt.Context, state *fsm.State, event fsm.EventType, args
+ 		amfUe.T3550.Stop()
+ 		amfUe.T3550 = nil
+ 		amfUe.State[accessType].Set(context.Registered)
++		context.ReportUeEvent(amfUe, models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT)
+ 		if err := NetworkInitiatedDeregistrationProcedure(ctx, amfUe, accessType); err != nil {
+ 			logger.GmmLog.Errorln(err)
+ 		}
+@@ -642,4 +647,6 @@ func SetDeregisteredState(amfUe *context.AmfUe, anType uint8) {
+ 		amfUe.GmmLog.Warnln("UE accessType[Non3GPP] transfer to Deregistered state")
+ 		amfUe.State[models.ACCESSTYPE_NON_3_GPP_ACCESS].Set(context.Deregistered)
+ 	}
++	// Not through the FSM: the Deregistered entry, which reports otherwise, does not run.
++	context.ReportUeEvent(amfUe, models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT)
+ }
+diff --git a/ngap/handler.go b/ngap/handler.go
+index 0523f66..640f8b6 100644
+--- a/ngap/handler.go
++++ b/ngap/handler.go
+@@ -2709,6 +2709,7 @@ func HandleInitialContextSetupFailure(ctx ctxt.Context, ran *context.AmfRan, mes
+ 		amfUe.T3550 = nil
+ 		amfUe.State[ran.AnType].Set(context.Deregistered)
+ 		amfUe.ClearRegistrationRequestData(ran.AnType)
++		context.ReportUeEvent(amfUe, models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT)
+ 	}
+ 	if pDUSessionResourceFailedToSetupList != nil {
+ 		ranUe.Log.Debugln("Send PDUSessionResourceSetupUnsuccessfulTransfer to SMF")
+diff --git a/producer/callback/event_exposure.go b/producer/callback/event_exposure.go
+new file mode 100644
+index 0000000..31f2fd2
+--- /dev/null
++++ b/producer/callback/event_exposure.go
+@@ -0,0 +1,39 @@
++// SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
++// SPDX-License-Identifier: Apache-2.0
++
++package callback
++
++import (
++	"context"
++	"encoding/json"
++	"io"
++	"net/http"
++
++	"github.com/omec-project/openapi/v2/models"
++)
++
++// maxProblemBody bounds how much of an error response is read for its cause.
++const maxProblemBody = 64 << 10
++
++// SendAmfEventNotification POSTs an AmfEventNotification to a subscription's eventNotifyUri
++// (TS 29.518 §5.3.2.4.1, §6.2.5.2). It returns the consumer's status code and, for an error
++// response carrying ProblemDetails, its cause. 307/308 are followed by the HTTP client.
++func SendAmfEventNotification(ctx context.Context, notifyURI string, notification models.AmfEventNotification) (
++	status int, cause string, err error,
++) {
++	httpResponse, err := postCallbackJSON(ctx, notifyURI, notification)
++	if err != nil {
++		closeCallbackResponseBody(httpResponse)
++		return 0, "", err
++	}
++	defer closeCallbackResponseBody(httpResponse)
++
++	if httpResponse.StatusCode >= http.StatusBadRequest {
++		var problem models.ProblemDetails
++		body, readErr := io.ReadAll(io.LimitReader(httpResponse.Body, maxProblemBody))
++		if readErr == nil && json.Unmarshal(body, &problem) == nil {
++			cause = problem.GetCause()
++		}
++	}
++	return httpResponse.StatusCode, cause, nil
++}
+diff --git a/producer/event_exposure.go b/producer/event_exposure.go
+index 6cbe6df..4b24e65 100644
+--- a/producer/event_exposure.go
++++ b/producer/event_exposure.go
+@@ -49,6 +49,12 @@ func CreateAMFEventSubscriptionProcedure(createEventSubscription models.AmfCreat
+ 
+ 	contextEventSubscription := context.AMFContextEventSubscription{}
+ 	contextEventSubscription.EventSubscription = subscription
++	// maxReports as requested: the immediate reports below decrement the subscription's counter.
++	var maxReports *int32
++	if subscription.Options != nil && subscription.Options.MaxReports != nil {
++		value := *subscription.Options.MaxReports
++		maxReports = &value
++	}
+ 	var isImmediate bool
+ 	var immediateFlags []bool
+ 	var reportlist []models.AmfEventReport
+@@ -74,6 +80,13 @@ func CreateAMFEventSubscriptionProcedure(createEventSubscription models.AmfCreat
+ 
+ 	// TODO: GA: Review the constructor of NewExtAmfEventSubscription. Is there anything else missing?
+ 	extAmfEventSubscription := models.NewExtAmfEventSubscription(ueEvents, contextEventSubscription.EventSubscription.GetEventNotifyUri(), contextEventSubscription.EventSubscription.GetNotifyCorrelationId(), contextEventSubscription.EventSubscription.GetNfId())
++	// The UE's copy carries the options too: the state of its immediate reports (active,
++	// remaining duration, ONE_TIME) is read from them (NewAmfEventReport). A copy of the
++	// struct, as ModifyAMFEventSubscriptionProcedure replaces rather than edits the options.
++	if subscription.Options != nil {
++		options := *subscription.Options
++		extAmfEventSubscription.Options = &options
++	}
+ 	ueEventSubscription.EventSubscription = extAmfEventSubscription
+ 	ueEventSubscription.Timestamp = time.Now().UTC()
+ 
+@@ -203,6 +216,12 @@ func CreateAMFEventSubscriptionProcedure(createEventSubscription models.AmfCreat
+ 			amfSelf.DeleteEventSubscription(newSubscriptionID)
+ 		}
+ 	}
++	if beforeNotifierCreated != nil {
++		beforeNotifierCreated()
++	}
++	if stored, ok := amfSelf.FindEventSubscription(newSubscriptionID); ok {
++		notifier.created(newSubscriptionID, stored, maxReports, reportlist)
++	}
+ 
+ 	return createdEventSubscription, nil
+ }
+@@ -234,7 +253,10 @@ func DeleteAMFEventSubscriptionProcedure(subscriptionID string) *models.ProblemD
+ 			ue.DeleteEventSubscription(subscriptionID)
+ 		}
+ 	}
++	notifier.mu.Lock()
+ 	amfSelf.DeleteEventSubscription(subscriptionID)
++	notifier.forget(subscriptionID)
++	notifier.mu.Unlock()
+ 	return nil
+ }
+ 
+@@ -269,9 +291,22 @@ func ModifyAMFEventSubscriptionProcedure(
+ 		return nil, problemDetails
+ 	}
+ 
++	// The notifier reads the subscription's expiry and event list when it raises a report
++	// (event_notify.go); both are changed under its lock.
+ 	if modifySubscriptionRequest.ArrayOfAmfUpdateEventOptionItem != nil {
+ 		expiry0 := (*modifySubscriptionRequest.ArrayOfAmfUpdateEventOptionItem)[0].GetValue()
++		notifier.mu.Lock()
++		defer notifier.mu.Unlock()
+ 		contextSubscription.Expiry = &expiry0
++		// The representation answered below, and by later updates, carries the new expiry too
++		// (TS 29.518 §6.2.3.3.3.2): answering the old one made consumers renew again and again.
++		// A copy of the options, whose maxReports counter stays shared.
++		options := models.AmfEventMode{Trigger: models.AMFEVENTTRIGGER_ONE_TIME}
++		if current := contextSubscription.EventSubscription.Options; current != nil {
++			options = *current
++		}
++		options.Expiry = &expiry0
++		contextSubscription.EventSubscription.Options = &options
+ 	} else if modifySubscriptionRequest.ArrayOfAmfUpdateEventSubscriptionItem != nil {
+ 		subscription := &contextSubscription.EventSubscription
+ 		if !contextSubscription.IsAnyUe && !contextSubscription.IsGroupUe {
+@@ -288,6 +323,8 @@ func ModifyAMFEventSubscriptionProcedure(
+ 			problemDetails := utils.ProblemDetailsMandatoryIeIncorrect("Invalid subscription patch path")
+ 			return nil, problemDetails
+ 		}
++		notifier.mu.Lock()
++		defer notifier.mu.Unlock()
+ 		lists := subscription.GetEventList()
+ 		eventlistLen := len(lists)
+ 
+diff --git a/producer/event_notify.go b/producer/event_notify.go
+new file mode 100644
+index 0000000..278d2c1
+--- /dev/null
++++ b/producer/event_notify.go
+@@ -0,0 +1,379 @@
++// SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
++// SPDX-License-Identifier: Apache-2.0
++
++package producer
++
++import (
++	ctxt "context"
++	"encoding/json"
++	"net/http"
++	"slices"
++	"strings"
++	"sync"
++	"time"
++
++	"github.com/omec-project/amf/context"
++	"github.com/omec-project/amf/logger"
++	"github.com/omec-project/amf/producer/callback"
++	"github.com/omec-project/openapi/v2/models"
++)
++
++// Namf_EventExposure Notify (TS 29.518 §5.3.2.4) for the events the AMF raises on a UE state
++// change: REGISTRATION_STATE_REPORT whenever a UE's RM state is set, CONNECTIVITY_STATE_REPORT
++// when its N2 connection comes or goes. Other event types are still reported only immediately,
++// in the create response.
++//
++// The reports are built from the AMF's subscription, not from the copies the UEs carry: those
++// exist only for the UEs present at creation, and a UE restored from the database carries the
++// copies of an earlier process, whose IDs the new process hands out again. So a subscription for
++// any UE, or for a group, also covers UEs that appear after it was created.
++//
++// A report that repeats the state last sent for the UE is not sent: a UE re-registering passes
++// through Registered again. maxReports applies to each event and each UE (TS 29.518 Table
++// 6.2.6.2.6-1); a subscription without options is ONE_TIME (Table 6.2.6.2.2-1), which is taken
++// as one report per event and UE. A subscription for one UE ends when every event has used its
++// reports. PERIODIC reporting is not implemented: such subscriptions get no reports on change.
++//
++// Each subscription has its own queue and sender, so a consumer that does not answer delays only
++// its own reports.
++
++const (
++	eventNotifyTimeout = 10 * time.Second
++	// statePruneInterval is how often the per-UE state of UEs no longer in the pool is dropped.
++	statePruneInterval = time.Minute
++)
++
++// eventNotifyQueueSize bounds the reports waiting for one subscription's consumer.
++var eventNotifyQueueSize = 256
++
++// beforeNotifierCreated, when set (tests only), runs in CreateAMFEventSubscriptionProcedure after
++// the immediate reports are built and before the notifier records them: the window in which a UE
++// change is raised for a subscription that is stored but not yet recorded.
++var beforeNotifierCreated func()
++
++// subscriptionNotifier is the notifier's state for one AMF event subscription.
++type subscriptionNotifier struct {
++	id string
++	// subscription is the one this state belongs to: IDs come back after a restart, and the
++	// consumer's say-so must end only the subscription it was told about.
++	subscription *context.AMFContextEventSubscription
++	// limit is the number of reports per event and UE; 0 means no limit.
++	limit    int32
++	periodic bool
++	// sent is the state last reported and count the reports sent, by SUPI and event type.
++	sent  map[string]string
++	count map[string]int32
++	queue chan models.AmfEventNotification
++}
++
++type eventNotifier struct {
++	// mu orders raising reports: what was last sent, the report counts and each queue move
++	// together, so two state changes of one UE reach the consumer in the order they happened.
++	// The subscriptions' expiry and event list, which a PATCH changes, are read and written under
++	// it too.
++	mu            sync.Mutex
++	subscriptions map[string]*subscriptionNotifier
++	lastPrune     time.Time
++	send          func(ctxt.Context, string, models.AmfEventNotification) (int, string, error)
++}
++
++var notifier = &eventNotifier{
++	subscriptions: map[string]*subscriptionNotifier{},
++	send:          callback.SendAmfEventNotification,
++}
++
++// EnableEventNotify connects the notifier to the UEs' state changes. service/init.go calls it
++// when the AMF serves namf-evts; without it no report is sent.
++func EnableEventNotify() {
++	context.SetUeEventHook(reportUeEvent)
++}
++
++// newSubscriptionNotifier starts the state and sender of a subscription. maxReports is the
++// subscription's value as created. n.mu is held.
++func (n *eventNotifier) newSubscriptionNotifier(id string, subscription *context.AMFContextEventSubscription,
++	maxReports *int32,
++) *subscriptionNotifier {
++	state := &subscriptionNotifier{
++		id: id, subscription: subscription,
++		sent: map[string]string{}, count: map[string]int32{},
++		queue: make(chan models.AmfEventNotification, eventNotifyQueueSize),
++	}
++	state.limit, state.periodic = reportLimit(subscription, maxReports)
++	if old := n.subscriptions[id]; old != nil {
++		close(old.queue)
++	}
++	n.subscriptions[id] = state
++	go n.run(state, subscription.EventSubscription.GetEventNotifyUri())
++	return state
++}
++
++// reportLimit is the number of reports per event and UE (0: no limit) and whether reporting is
++// periodic, for a subscription and its maxReports as created.
++func reportLimit(subscription *context.AMFContextEventSubscription, maxReports *int32) (int32, bool) {
++	switch mode := subscription.EventSubscription.Options; {
++	case mode == nil, mode.Trigger == models.AMFEVENTTRIGGER_ONE_TIME:
++		return 1, false
++	case mode.Trigger == models.AMFEVENTTRIGGER_PERIODIC:
++		return 0, true
++	case maxReports != nil:
++		return *maxReports, false
++	}
++	return 0, false
++}
++
++// created records a new subscription and the immediate reports of its create response, so that
++// they count against its reports and are not sent again as changes.
++//
++// The subscription is visible to reportUeEvent from the moment it is stored, before the
++// immediate reports are built: a UE change in between has already been raised, with a state
++// (raise) whose sender may have sent it. That state is kept, and what it sent for a UE and event
++// is newer than, or the same as, the immediate report, which then counts but does not replace it.
++// Replacing it would lose the change, or later suppress the UE's next one as a repeat.
++func (n *eventNotifier) created(id string, subscription *context.AMFContextEventSubscription, maxReports *int32,
++	immediate []models.AmfEventReport,
++) {
++	n.mu.Lock()
++	defer n.mu.Unlock()
++	state := n.subscriptions[id]
++	if state == nil || state.subscription != subscription {
++		state = n.newSubscriptionNotifier(id, subscription, maxReports)
++	} else {
++		state.limit, state.periodic = reportLimit(subscription, maxReports)
++	}
++	for _, report := range immediate {
++		key := report.GetSupi() + "|" + string(report.Type)
++		if _, raised := state.sent[key]; !raised {
++			state.sent[key] = reportedState(report)
++		}
++		state.count[key]++
++	}
++}
++
++// forget stops the sender of a deleted subscription once its queue is drained. n.mu is held.
++func (n *eventNotifier) forget(id string) {
++	if state := n.subscriptions[id]; state != nil {
++		delete(n.subscriptions, id)
++		close(state.queue)
++	}
++}
++
++// reportUeEvent is the context.UeEventHook: it raises a report of eventType for every
++// subscription that covers ue and asks for that event.
++func reportUeEvent(ue *context.AmfUe, eventType models.AmfEventType) {
++	supi := ue.GetSupi()
++	if supi == "" {
++		// Not yet identified; the Registered entry reports again once it is.
++		return
++	}
++	type ended struct {
++		id           string
++		subscription *context.AMFContextEventSubscription
++	}
++	var finished []ended
++	now := time.Now().UTC()
++	notifier.mu.Lock()
++	context.AMF_Self().EventSubscriptions.Range(func(key, value any) bool {
++		id, subscription := key.(string), value.(*context.AMFContextEventSubscription)
++		if notifier.raise(ue, supi, eventType, id, subscription, now) {
++			finished = append(finished, ended{id, subscription})
++		}
++		return true
++	})
++	notifier.prune(now)
++	notifier.mu.Unlock()
++	for _, f := range finished {
++		terminateEventSubscription(f.id, f.subscription)
++	}
++}
++
++// raise queues one report, and says whether the subscription ends with it. n.mu is held.
++func (n *eventNotifier) raise(ue *context.AmfUe, supi string, eventType models.AmfEventType, id string,
++	subscription *context.AMFContextEventSubscription, now time.Time,
++) (finished bool) {
++	eventSubscription := subscription.EventSubscription
++	switch {
++	case subscription.IsAnyUe:
++	case subscription.IsGroupUe:
++		if ue.GroupID != eventSubscription.GetGroupId() {
++			return false
++		}
++	case eventSubscription.GetSupi() != supi:
++		return false
++	}
++	if !slices.ContainsFunc(eventSubscription.EventList, func(e models.AmfEvent) bool { return e.Type == eventType }) {
++		return false
++	}
++	if subscription.Expiry != nil && !now.Before(*subscription.Expiry) {
++		return true
++	}
++	state := n.subscriptions[id]
++	if state == nil || state.subscription != subscription {
++		// Not created through CreateAMFEventSubscriptionProcedure (e.g. restored); no immediate
++		// reports to account for.
++		var maxReports *int32
++		if eventSubscription.Options != nil {
++			maxReports = eventSubscription.Options.MaxReports
++		}
++		state = n.newSubscriptionNotifier(id, subscription, maxReports)
++	}
++	if state.periodic {
++		return false
++	}
++
++	report := buildReport(ue, supi, eventType, subscription.IsAnyUe || subscription.IsGroupUe, now)
++	key := supi + "|" + string(eventType)
++	reported := reportedState(report)
++	if state.sent[key] == reported || (state.limit > 0 && state.count[key] >= state.limit) {
++		return false
++	}
++	report.State.SetActive(true)
++	if subscription.Expiry != nil {
++		report.State.SetRemainDuration(int32(subscription.Expiry.Sub(now).Seconds()))
++	}
++	if state.limit > 0 {
++		report.State.SetRemainReports(state.limit - state.count[key] - 1)
++	}
++	finished = state.limit > 0 && !subscription.IsAnyUe && !subscription.IsGroupUe &&
++		usedUp(state, supi, eventSubscription.EventList, key)
++	if finished {
++		report.State = models.AmfEventState{Active: false}
++	}
++	notification := models.AmfEventNotification{ReportList: []models.AmfEventReport{report}}
++	notification.SetNotifyCorrelationId(eventSubscription.GetNotifyCorrelationId())
++	select {
++	case state.queue <- notification:
++		state.sent[key] = reported
++		state.count[key]++
++		return finished
++	default:
++		// Not recorded as sent or counted: the next change of this UE is reported.
++		logger.EeLog.Warnf("event notification queue of subscription %s full, %s report for %s dropped",
++			id, eventType, supi)
++		return false
++	}
++}
++
++// usedUp says whether every event of the list has used its reports for the UE, counting the
++// report about to be sent for key.
++func usedUp(state *subscriptionNotifier, supi string, events []models.AmfEvent, key string) bool {
++	for _, event := range events {
++		k := supi + "|" + string(event.Type)
++		used := state.count[k]
++		if k == key {
++			used++
++		}
++		if used < state.limit {
++			return false
++		}
++	}
++	return true
++}
++
++// buildReport is a report of the UE's current state (TS 29.518 §6.2.6.2.5).
++func buildReport(ue *context.AmfUe, supi string, eventType models.AmfEventType, anyUe bool, at time.Time,
++) models.AmfEventReport {
++	report := models.AmfEventReport{Type: eventType, TimeStamp: at}
++	report.SetSupi(supi)
++	if gpsi := ue.GetGpsi(); gpsi != "" {
++		report.SetGpsi(gpsi)
++	}
++	if anyUe {
++		report.SetAnyUe(true)
++	}
++	accessTypes := []models.AccessType{models.ACCESSTYPE__3_GPP_ACCESS, models.ACCESSTYPE_NON_3_GPP_ACCESS}
++	switch eventType {
++	case models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT:
++		for _, accessType := range accessTypes {
++			rmInfo := models.RmInfo{RmState: models.RMSTATE_DEREGISTERED, AccessType: accessType}
++			if state := ue.State[accessType]; state != nil && state.Is(context.Registered) {
++				rmInfo.RmState = models.RMSTATE_REGISTERED
++			}
++			report.RmInfoList = append(report.RmInfoList, rmInfo)
++		}
++	case models.AMFEVENTTYPE_CONNECTIVITY_STATE_REPORT:
++		// The N2 association, not the RanUe entry: a UE restored from the database carries
++		// placeholder entries for every access type (HasLiveRanConnection).
++		for _, accessType := range accessTypes {
++			cmInfo := models.CmInfo{CmState: models.CMSTATE_IDLE, AccessType: accessType}
++			if ue.HasLiveRanConnection(accessType) {
++				cmInfo.CmState = models.CMSTATE_CONNECTED
++			}
++			report.CmInfoList = append(report.CmInfoList, cmInfo)
++		}
++	}
++	return report
++}
++
++// reportedState is what a report says about the UE, the part compared to what was last sent.
++// The lists are sorted: the AMF's own reports (NewAmfEventReport) build rmInfoList by ranging a
++// map, and the immediate reports are recorded as sent.
++func reportedState(report models.AmfEventReport) string {
++	rmInfos := slices.SortedFunc(slices.Values(report.RmInfoList), func(a, b models.RmInfo) int {
++		return strings.Compare(string(a.AccessType), string(b.AccessType))
++	})
++	cmInfos := slices.SortedFunc(slices.Values(report.CmInfoList), func(a, b models.CmInfo) int {
++		return strings.Compare(string(a.AccessType), string(b.AccessType))
++	})
++	state, err := json.Marshal(struct {
++		RmInfoList []models.RmInfo `json:"rmInfoList,omitempty"`
++		CmInfoList []models.CmInfo `json:"cmInfoList,omitempty"`
++	}{rmInfos, cmInfos})
++	if err != nil {
++		return ""
++	}
++	return string(state)
++}
++
++// prune drops, at most once a statePruneInterval, the per-UE state of UEs no longer in the pool.
++// n.mu is held.
++func (n *eventNotifier) prune(now time.Time) {
++	if now.Sub(n.lastPrune) < statePruneInterval {
++		return
++	}
++	n.lastPrune = now
++	pooled := map[string]bool{}
++	context.AMF_Self().UePool.Range(func(_, value any) bool {
++		pooled[value.(*context.AmfUe).GetSupi()] = true
++		return true
++	})
++	for _, state := range n.subscriptions {
++		for key := range state.sent {
++			if supi, _, _ := strings.Cut(key, "|"); !pooled[supi] {
++				delete(state.sent, key)
++				delete(state.count, key)
++			}
++		}
++	}
++}
++
++// run sends a subscription's reports in order until it is deleted and its queue drained.
++func (n *eventNotifier) run(state *subscriptionNotifier, notifyURI string) {
++	for notification := range state.queue {
++		ctx, cancel := ctxt.WithTimeout(ctxt.Background(), eventNotifyTimeout)
++		status, cause, err := n.send(ctx, notifyURI, notification)
++		cancel()
++		switch {
++		case err != nil:
++			logger.EeLog.Warnf("event notification for subscription %s to %s failed: %v", state.id, notifyURI, err)
++		case status == http.StatusNotFound || (status == http.StatusBadRequest && cause == "RESOURCE_CONTEXT_NOT_FOUND"):
++			// TS 29.518 §5.3.2.4.1: the consumer no longer knows the subscription.
++			logger.EeLog.Infof("consumer answered %d %s to a notification, terminating event subscription %s",
++				status, cause, state.id)
++			terminateEventSubscription(state.id, state.subscription)
++		case status >= http.StatusMultipleChoices:
++			logger.EeLog.Warnf("event notification for subscription %s to %s answered %d %s",
++				state.id, notifyURI, status, cause)
++		}
++	}
++}
++
++// terminateEventSubscription deletes subscription, unless its ID has meanwhile been deleted
++// and given to another.
++func terminateEventSubscription(id string, subscription *context.AMFContextEventSubscription) {
++	if current, ok := context.AMF_Self().FindEventSubscription(id); !ok || current != subscription {
++		return
++	}
++	if problem := DeleteAMFEventSubscriptionProcedure(id); problem != nil {
++		logger.EeLog.Debugf("terminating event subscription %s: %s", id, problem.GetDetail())
++	}
++}
+diff --git a/producer/event_notify_test.go b/producer/event_notify_test.go
+new file mode 100644
+index 0000000..8d21559
+--- /dev/null
++++ b/producer/event_notify_test.go
+@@ -0,0 +1,788 @@
++// SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
++// SPDX-License-Identifier: Apache-2.0
++
++package producer
++
++import (
++	"encoding/json"
++	"fmt"
++	"io"
++	"net"
++	"net/http"
++	"net/http/httptest"
++	"sync"
++	"testing"
++	"time"
++
++	"github.com/google/uuid"
++	"github.com/omec-project/amf/context"
++	"github.com/omec-project/amf/gmm"
++	"github.com/omec-project/nas/v2/nasMessage"
++	"github.com/omec-project/openapi/v2/models"
++)
++
++// consumerNfID is the NF instance ID of the subscribing consumer (the NWDAF) in every test.
++const consumerNfID = "8ac0f7c0-0000-4000-8000-000000000001"
++
++// The consumer side of Namf_EventExposure Notify is an httptest server: what is under test is
++// what the AMF sends and how it treats the answer. SUPIs are synthetic (test PLMN 001/01).
++
++type notifySink struct {
++	srv *httptest.Server
++
++	mu       sync.Mutex
++	status   int
++	body     string
++	hold     chan struct{} // when set, each answer waits for it to be closed
++	received []models.AmfEventNotification
++	paths    []string
++	arrived  chan struct{}
++}
++
++func newNotifySink(t *testing.T) *notifySink {
++	t.Helper()
++	s := &notifySink{status: http.StatusNoContent, arrived: make(chan struct{}, 64)}
++	s.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		raw, err := io.ReadAll(r.Body)
++		if err != nil {
++			t.Errorf("read notification: %v", err)
++		}
++		var n models.AmfEventNotification
++		if err := json.Unmarshal(raw, &n); err != nil {
++			t.Errorf("notification body %s: %v", raw, err)
++		}
++		s.mu.Lock()
++		s.received = append(s.received, n)
++		s.paths = append(s.paths, r.URL.Path)
++		status, body, hold := s.status, s.body, s.hold
++		s.mu.Unlock()
++		if hold != nil {
++			s.arrived <- struct{}{}
++			<-hold
++		}
++		if body != "" {
++			w.Header().Set("Content-Type", "application/problem+json")
++		}
++		w.WriteHeader(status)
++		if _, err := io.WriteString(w, body); err != nil {
++			t.Errorf("write answer: %v", err)
++		}
++		if hold == nil {
++			s.arrived <- struct{}{}
++		}
++	}))
++	t.Cleanup(s.srv.Close)
++	return s
++}
++
++func (s *notifySink) answer(status int, body string) {
++	s.mu.Lock()
++	s.status, s.body = status, body
++	s.mu.Unlock()
++}
++
++// next waits for the next notification.
++func (s *notifySink) next(t *testing.T) models.AmfEventNotification {
++	t.Helper()
++	select {
++	case <-s.arrived:
++	case <-time.After(5 * time.Second):
++		t.Fatal("no notification arrived")
++	}
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	return s.received[len(s.received)-1]
++}
++
++func (s *notifySink) count() int {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	return len(s.received)
++}
++
++// The UEs report to the notifier as service/init.go wires it.
++func init() { EnableEventNotify() }
++
++type subscribeOpts struct {
++	noOptions  bool // no options: ONE_TIME (TS 29.518 Table 6.2.6.2.2-1)
++	immediate  bool // immediateFlag on every event
++	anyUe      bool
++	supi       string
++	trigger    models.AmfEventTrigger
++	maxReports *int32
++	expiry     time.Time
++}
++
++func subscribe(t *testing.T, sink *notifySink, corr string, events []models.AmfEventType, o subscribeOpts) string {
++	t.Helper()
++	list := make([]models.AmfEvent, len(events))
++	for i, e := range events {
++		list[i] = models.AmfEvent{Type: e}
++		if o.immediate {
++			list[i].SetImmediateFlag(true)
++		}
++	}
++	subscription := models.AmfEventSubscription{
++		EventList:           list,
++		EventNotifyUri:      sink.srv.URL + "/nnwdaf-callback/v1/amf-events/" + corr,
++		NotifyCorrelationId: corr,
++		NfId:                consumerNfID,
++	}
++	if o.anyUe {
++		subscription.SetAnyUE(true)
++	} else {
++		subscription.SetSupi(o.supi)
++	}
++	trigger := o.trigger
++	if trigger == "" {
++		trigger = models.AMFEVENTTRIGGER_CONTINUOUS
++	}
++	mode := models.NewAmfEventMode(trigger)
++	mode.MaxReports = o.maxReports
++	if !o.expiry.IsZero() {
++		mode.SetExpiry(o.expiry)
++	}
++	if !o.noOptions {
++		subscription.Options = mode
++	}
++	created, problem := CreateAMFEventSubscriptionProcedure(models.AmfCreateEventSubscription{Subscription: subscription})
++	if problem != nil {
++		t.Fatalf("creating the subscription: %+v", problem)
++	}
++	id := created.GetSubscriptionId()
++	t.Cleanup(func() { _ = DeleteAMFEventSubscriptionProcedure(id) })
++	return id
++}
++
++func pooledUe(t *testing.T, supi string) *context.AmfUe {
++	t.Helper()
++	ue := context.AMF_Self().NewAmfUe(supi)
++	t.Cleanup(func() { context.AMF_Self().UePool.Delete(supi) })
++	return ue
++}
++
++// setRegistered moves the 3GPP access of ue to state and raises what gmm raises on entry.
++func setRegistered(ue *context.AmfUe, state bool) {
++	if state {
++		ue.State[models.ACCESSTYPE__3_GPP_ACCESS].Set(context.Registered)
++	} else {
++		ue.State[models.ACCESSTYPE__3_GPP_ACCESS].Set(context.Deregistered)
++	}
++	context.ReportUeEvent(ue, models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT)
++}
++
++func rmState(t *testing.T, report models.AmfEventReport) models.RmState {
++	t.Helper()
++	for _, rm := range report.RmInfoList {
++		if rm.AccessType == models.ACCESSTYPE__3_GPP_ACCESS {
++			return rm.RmState
++		}
++	}
++	t.Fatalf("no 3GPP rmInfo in %+v", report.RmInfoList)
++	return ""
++}
++
++func cmState(t *testing.T, report models.AmfEventReport) models.CmState {
++	t.Helper()
++	for _, cm := range report.CmInfoList {
++		if cm.AccessType == models.ACCESSTYPE__3_GPP_ACCESS {
++			return cm.CmState
++		}
++	}
++	t.Fatalf("no 3GPP cmInfo in %+v", report.CmInfoList)
++	return ""
++}
++
++// An any-UE subscription reports registration changes of a UE that appeared after it was
++// created, once per change, with the subscription's correlation ID and remaining duration.
++func TestNotifyRegistrationStateOfLaterUe(t *testing.T) {
++	sink := newNotifySink(t)
++	subscribe(t, sink, "corr-rm-1", []models.AmfEventType{models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT},
++		subscribeOpts{anyUe: true, expiry: time.Now().Add(time.Hour)})
++	supi := "imsi-001010000000101"
++	ue := pooledUe(t, supi)
++
++	before := time.Now().UTC().Add(-time.Second)
++	setRegistered(ue, true)
++	n := sink.next(t)
++	if n.GetNotifyCorrelationId() != "corr-rm-1" || len(n.ReportList) != 1 {
++		t.Fatalf("notification %+v", n)
++	}
++	if got := sink.paths[0]; got != "/nnwdaf-callback/v1/amf-events/corr-rm-1" {
++		t.Errorf("posted to %s, want the eventNotifyUri", got)
++	}
++	report := n.ReportList[0]
++	if report.Type != models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT || report.GetSupi() != supi || !report.GetAnyUe() {
++		t.Errorf("report %+v", report)
++	}
++	if rmState(t, report) != models.RMSTATE_REGISTERED {
++		t.Errorf("rmInfoList %+v, want 3GPP REGISTERED", report.RmInfoList)
++	}
++	if report.TimeStamp.Before(before) {
++		t.Errorf("timeStamp %v is not the time of the event", report.TimeStamp)
++	}
++	if !report.State.Active || report.State.GetRemainDuration() <= 0 || report.State.GetRemainDuration() > 3600 {
++		t.Errorf("state %+v, want active with the remaining duration", report.State)
++	}
++
++	// Re-registration passes through Registered again; nothing changed, nothing is sent.
++	setRegistered(ue, true)
++	setRegistered(ue, false)
++	n = sink.next(t)
++	if rmState(t, n.ReportList[0]) != models.RMSTATE_DEREGISTERED {
++		t.Errorf("second report %+v, want DEREGISTERED", n.ReportList[0].RmInfoList)
++	}
++	if got := sink.count(); got != 2 {
++		t.Errorf("%d notifications, want 2: the repeated Registered was sent", got)
++	}
++}
++
++// CONNECTIVITY_STATE_REPORT follows the UE's N2 connection: attaching a RanUe is CM-CONNECTED,
++// removing it CM-IDLE.
++func TestNotifyConnectivityStateOnN2(t *testing.T) {
++	sink := newNotifySink(t)
++	subscribe(t, sink, "corr-cm-1", []models.AmfEventType{models.AMFEVENTTYPE_CONNECTIVITY_STATE_REPORT},
++		subscribeOpts{anyUe: true})
++	ue := pooledUe(t, "imsi-001010000000102")
++
++	ranUe := liveRanUe(t, 7)
++	ue.AttachRanUe(ranUe)
++	if got := cmState(t, sink.next(t).ReportList[0]); got != models.CMSTATE_CONNECTED {
++		t.Errorf("after attach: %s, want CONNECTED", got)
++	}
++	if err := ranUe.Remove(); err != nil {
++		t.Fatalf("Remove: %v", err)
++	}
++	if got := cmState(t, sink.next(t).ReportList[0]); got != models.CMSTATE_IDLE {
++		t.Errorf("after release: %s, want IDLE", got)
++	}
++}
++
++// TS 29.518 §5.3.2.4.1: 404, or 400 RESOURCE_CONTEXT_NOT_FOUND, from the consumer ends the
++// subscription. Other errors do not.
++func TestNotifyConsumerGoneTerminatesSubscription(t *testing.T) {
++	cases := []struct {
++		name      string
++		status    int
++		body      string
++		terminate bool
++	}{
++		{"404", http.StatusNotFound, `{"status":404,"cause":"SUBSCRIPTION_NOT_FOUND"}`, true},
++		{"400 RESOURCE_CONTEXT_NOT_FOUND", http.StatusBadRequest, `{"status":400,"cause":"RESOURCE_CONTEXT_NOT_FOUND"}`, true},
++		{"400 other cause", http.StatusBadRequest, `{"status":400,"cause":"MANDATORY_IE_INCORRECT"}`, false},
++		{"500", http.StatusInternalServerError, `{"status":500,"cause":"SYSTEM_FAILURE"}`, false},
++	}
++	for i, tc := range cases {
++		t.Run(tc.name, func(t *testing.T) {
++			sink := newNotifySink(t)
++			sink.answer(tc.status, tc.body)
++			id := subscribe(t, sink, fmt.Sprintf("corr-gone-%d", i),
++				[]models.AmfEventType{models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT}, subscribeOpts{anyUe: true})
++			ue := pooledUe(t, fmt.Sprintf("imsi-00101000000020%d", i))
++			setRegistered(ue, true)
++			sink.next(t)
++
++			deadline := time.Now().Add(2 * time.Second)
++			for {
++				_, exists := context.AMF_Self().FindEventSubscription(id)
++				if !tc.terminate {
++					// The answer is handled after it is sent; give it the time a termination takes.
++					time.Sleep(200 * time.Millisecond)
++					if _, exists = context.AMF_Self().FindEventSubscription(id); !exists {
++						t.Fatal("subscription terminated")
++					}
++					return
++				}
++				if !exists {
++					break
++				}
++				if time.Now().After(deadline) {
++					t.Fatal("subscription still exists")
++				}
++				time.Sleep(10 * time.Millisecond)
++			}
++		})
++	}
++}
++
++// maxReports applies to each event and each UE (TS 29.518 Table 6.2.6.2.6-1): a UE that used its
++// reports for an event gets no more for it, its other events and other UEs still report, and a
++// subscription for any UE stays.
++func TestNotifyMaxReportsPerUeAndEvent(t *testing.T) {
++	sink := newNotifySink(t)
++	one := int32(1)
++	id := subscribe(t, sink, "corr-max-1",
++		[]models.AmfEventType{models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT, models.AMFEVENTTYPE_CONNECTIVITY_STATE_REPORT},
++		subscribeOpts{anyUe: true, maxReports: &one})
++	first, second := pooledUe(t, "imsi-001010000000301"), pooledUe(t, "imsi-001010000000302")
++
++	setRegistered(first, true)
++	if s := sink.next(t).ReportList[0].State; !s.Active || s.GetRemainReports() != 0 {
++		t.Errorf("state %+v, want active with no report left for this event and UE", s)
++	}
++	first.AttachRanUe(liveRanUe(t, 31))
++	if r := sink.next(t).ReportList[0]; r.Type != models.AMFEVENTTYPE_CONNECTIVITY_STATE_REPORT {
++		t.Errorf("report %+v, want the UE's connectivity: its own budget", r)
++	}
++	setRegistered(first, false) // used up for this UE
++	setRegistered(second, true)
++	if r := sink.next(t).ReportList[0]; r.GetSupi() != second.Supi {
++		t.Errorf("report %+v, want the other UE's", r)
++	}
++	sink.quiet(t, 3)
++	if _, exists := context.AMF_Self().FindEventSubscription(id); !exists {
++		t.Error("a subscription for any UE ended on one UE's budget")
++	}
++}
++
++// For one UE, the subscription ends when every event has used its reports, and the last report
++// says so. Without options the trigger is ONE_TIME (TS 29.518 Table 6.2.6.2.2-1).
++func TestNotifyOneTimeWithoutOptions(t *testing.T) {
++	sink := newNotifySink(t)
++	ue := pooledUe(t, "imsi-001010000000303")
++	id := subscribe(t, sink, "corr-once-1", []models.AmfEventType{models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT},
++		subscribeOpts{supi: ue.Supi, noOptions: true})
++	setRegistered(ue, true)
++	if s := sink.next(t).ReportList[0].State; s.Active {
++		t.Errorf("state %+v, want inactive: the only report", s)
++	}
++	if _, exists := context.AMF_Self().FindEventSubscription(id); exists {
++		t.Error("ONE_TIME subscription outlived its report")
++	}
++	setRegistered(ue, false)
++	sink.quiet(t, 1)
++}
++
++// The immediate report in the create response counts as sent: an unchanged state is not
++// reported again.
++func TestNotifyImmediateReportNotRepeated(t *testing.T) {
++	sink := newNotifySink(t)
++	ue := pooledUe(t, "imsi-001010000000304")
++	ue.State[models.ACCESSTYPE__3_GPP_ACCESS].Set(context.Registered)
++	subscribe(t, sink, "corr-imm-1", []models.AmfEventType{models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT},
++		subscribeOpts{anyUe: true, immediate: true})
++	setRegistered(ue, true) // a re-registration
++	setRegistered(ue, false)
++	if got := rmState(t, sink.next(t).ReportList[0]); got != models.RMSTATE_DEREGISTERED {
++		t.Errorf("first notification %s, want the change to DEREGISTERED", got)
++	}
++	sink.quiet(t, 1)
++}
++
++// A network-initiated deregistration of an idle UE sets the state without the FSM
++// (NetworkInitiatedDeregistrationProcedure → SetDeregisteredState); it is reported.
++func TestNotifyNetworkInitiatedDeregistration(t *testing.T) {
++	sink := newNotifySink(t)
++	subscribe(t, sink, "corr-nwdereg-1", []models.AmfEventType{models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT},
++		subscribeOpts{anyUe: true})
++	ue := pooledUe(t, "imsi-001010000000305")
++	setRegistered(ue, true)
++	sink.next(t)
++	gmm.SetDeregisteredState(ue, nasMessage.AccessType3GPP)
++	if got := rmState(t, sink.next(t).ReportList[0]); got != models.RMSTATE_DEREGISTERED {
++		t.Errorf("after SetDeregisteredState: %s, want DEREGISTERED", got)
++	}
++}
++
++// A UE restored from the database carries placeholder RanUe entries without an N2 association;
++// it is not CM-CONNECTED, and its first real N2 connection is reported.
++func TestNotifyRestoredUeConnects(t *testing.T) {
++	sink := newNotifySink(t)
++	subscribe(t, sink, "corr-restored-1", []models.AmfEventType{models.AMFEVENTTYPE_CONNECTIVITY_STATE_REPORT},
++		subscribeOpts{anyUe: true})
++	ue := pooledUe(t, "imsi-001010000000306")
++	ue.RanUe[models.ACCESSTYPE__3_GPP_ACCESS] = &context.RanUe{} // as UnmarshalJSON leaves it
++	ue.AttachRanUe(liveRanUe(t, 36))
++	if got := cmState(t, sink.next(t).ReportList[0]); got != models.CMSTATE_CONNECTED {
++		t.Errorf("after the first real attach: %s, want CONNECTED", got)
++	}
++}
++
++// Each subscription has its own sender: a consumer that does not answer holds up only its own
++// reports. PERIODIC subscriptions get no reports on change.
++func TestNotifySlowConsumerIsolated(t *testing.T) {
++	stuck, healthy, periodic := newNotifySink(t), newNotifySink(t), newNotifySink(t)
++	stuck.hold = make(chan struct{})
++	t.Cleanup(func() { close(stuck.hold) })
++	for i, sink := range []*notifySink{stuck, healthy} {
++		subscribe(t, sink, fmt.Sprintf("corr-slow-%d", i), []models.AmfEventType{models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT},
++			subscribeOpts{anyUe: true})
++	}
++	subscribe(t, periodic, "corr-periodic-1", []models.AmfEventType{models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT},
++		subscribeOpts{anyUe: true, trigger: models.AMFEVENTTRIGGER_PERIODIC})
++	first, second := pooledUe(t, "imsi-001010000000307"), pooledUe(t, "imsi-001010000000308")
++	setRegistered(first, true)
++	setRegistered(second, true)
++	healthy.next(t)
++	healthy.next(t)
++	periodic.quiet(t, 0)
++}
++
++// An expired subscription sends nothing more and is removed. The expiry is the subscription's,
++// as an update leaves it, not the one the UE was given.
++func TestNotifyAfterExpiry(t *testing.T) {
++	sink := newNotifySink(t)
++	id := subscribe(t, sink, "corr-exp-1", []models.AmfEventType{models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT},
++		subscribeOpts{anyUe: true, expiry: time.Now().Add(time.Hour)})
++	items := []models.AmfUpdateEventOptionItem{*models.NewAmfUpdateEventOptionItem("replace", "/options/expiry",
++		time.Now().Add(-time.Minute))}
++	if _, problem := ModifyAMFEventSubscriptionProcedure(id,
++		models.ArrayOfAmfUpdateEventOptionItemAsModifySubscriptionRequest(&items)); problem != nil {
++		t.Fatalf("updating the expiry: %+v", problem)
++	}
++	ue := pooledUe(t, "imsi-001010000000401")
++	setRegistered(ue, true)
++	time.Sleep(200 * time.Millisecond)
++	if got := sink.count(); got != 0 {
++		t.Errorf("%d notifications after expiry", got)
++	}
++	if _, exists := context.AMF_Self().FindEventSubscription(id); exists {
++		t.Error("expired subscription was not removed")
++	}
++}
++
++// A subscription for one UE reports that UE only, and only the events it lists.
++func TestNotifyOnlyWhatWasSubscribed(t *testing.T) {
++	sink := newNotifySink(t)
++	target := pooledUe(t, "imsi-001010000000501")
++	other := pooledUe(t, "imsi-001010000000502")
++	subscribe(t, sink, "corr-one-1", []models.AmfEventType{models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT},
++		subscribeOpts{supi: target.Supi})
++
++	setRegistered(other, true)
++	context.ReportUeEvent(target, models.AMFEVENTTYPE_CONNECTIVITY_STATE_REPORT)
++	setRegistered(target, true)
++	n := sink.next(t)
++	if n.ReportList[0].GetSupi() != target.Supi || n.ReportList[0].GetAnyUe() {
++		t.Errorf("report %+v, want the subscribed UE", n.ReportList[0])
++	}
++	if got := sink.count(); got != 1 {
++		t.Errorf("%d notifications, want 1", got)
++	}
++}
++
++// Updates of a subscription and the reports raised for it run on different goroutines: the
++// expiry and the event list a PATCH changes are what the notifier reads. Run with -race.
++func TestNotifyConcurrentWithUpdates(t *testing.T) {
++	sink := newNotifySink(t)
++	id := subscribe(t, sink, "corr-race-1",
++		[]models.AmfEventType{models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT, models.AMFEVENTTYPE_LOCATION_REPORT},
++		subscribeOpts{anyUe: true, expiry: time.Now().Add(time.Hour)})
++	ue := pooledUe(t, "imsi-001010000000701")
++
++	var wg sync.WaitGroup
++	wg.Add(1)
++	go func() {
++		defer wg.Done()
++		for i := range 50 {
++			items := []models.AmfUpdateEventOptionItem{*models.NewAmfUpdateEventOptionItem("replace", "/options/expiry",
++				time.Now().Add(time.Hour+time.Duration(i)*time.Second))}
++			if _, problem := ModifyAMFEventSubscriptionProcedure(id,
++				models.ArrayOfAmfUpdateEventOptionItemAsModifySubscriptionRequest(&items)); problem != nil {
++				t.Errorf("update: %+v", problem)
++				return
++			}
++			replacement := models.AmfEvent{Type: models.AMFEVENTTYPE_LOCATION_REPORT}
++			if _, problem := ModifyAMFEventSubscriptionProcedure(id,
++				newEventListPatchRequest("replace", "/eventList/1", &replacement)); problem != nil {
++				t.Errorf("event list update: %+v", problem)
++				return
++			}
++		}
++	}()
++	for i := range 50 {
++		setRegistered(ue, i%2 == 0)
++	}
++	wg.Wait()
++	for range 50 {
++		sink.next(t)
++	}
++}
++
++// liveRanUe is a RanUe on an N2 association: a connection the AMF would send on.
++func liveRanUe(t *testing.T, id int64) *context.RanUe {
++	t.Helper()
++	ran := context.NewAmfRanDefault()
++	ran.AnType = models.ACCESSTYPE__3_GPP_ACCESS
++	conn, peer := net.Pipe()
++	t.Cleanup(func() {
++		_ = conn.Close()
++		_ = peer.Close()
++	})
++	ran.Conn = conn
++	ranUe, err := ran.NewRanUe(id)
++	if err != nil {
++		t.Fatalf("NewRanUe: %v", err)
++	}
++	return ranUe
++}
++
++// quiet waits long enough for a queued notification to have been delivered.
++func (s *notifySink) quiet(t *testing.T, want int) {
++	t.Helper()
++	time.Sleep(200 * time.Millisecond)
++	if got := s.count(); got != want {
++		t.Fatalf("%d notifications, want %d", got, want)
++	}
++}
++
++// An update of the expiry is answered with the new expiry, and so is the next update: the
++// v3.3.2 AMF kept answering the expiry the subscription was created with, which made a consumer
++// renew in a loop and re-subscribe at the old expiry, leaving the first subscription behind.
++func TestModifyExpiryAnswered(t *testing.T) {
++	sink := newNotifySink(t)
++	id := subscribe(t, sink, "corr-renew-1", []models.AmfEventType{models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT},
++		subscribeOpts{anyUe: true, expiry: time.Now().Add(time.Hour)})
++	for _, ahead := range []time.Duration{2 * time.Hour, 3 * time.Hour} {
++		expiry := time.Now().Add(ahead).UTC().Truncate(time.Second)
++		items := []models.AmfUpdateEventOptionItem{*models.NewAmfUpdateEventOptionItem("replace", "/options/expiry", expiry)}
++		updated, problem := ModifyAMFEventSubscriptionProcedure(id,
++			models.ArrayOfAmfUpdateEventOptionItemAsModifySubscriptionRequest(&items))
++		if problem != nil {
++			t.Fatalf("update: %+v", problem)
++		}
++		options := updated.Subscription.Options
++		if options == nil || options.Expiry == nil || !options.Expiry.Equal(expiry) ||
++			options.Trigger != models.AMFEVENTTRIGGER_CONTINUOUS {
++			t.Errorf("answered options %+v, want CONTINUOUS until %s", options, expiry)
++		}
++	}
++}
++
++// drain consumes the sink's arrival signals, for tests that do not wait for each notification.
++func (s *notifySink) drain(t *testing.T) {
++	done := make(chan struct{})
++	t.Cleanup(func() { close(done) })
++	go func() {
++		for {
++			select {
++			case <-s.arrived:
++			case <-done:
++				return
++			}
++		}
++	}()
++}
++
++// Subscribe, modify and unsubscribe run concurrently with UE events (run with -race): no two
++// live subscriptions share an ID, every modify and delete finds its subscription, nothing is
++// left afterwards, and an event after the deletions is reported to nobody.
++func TestEventSubscriptionConcurrentLifecycle(t *testing.T) {
++	sink := newNotifySink(t)
++	sink.drain(t)
++	ue := pooledUe(t, "imsi-001010000000801")
++	var (
++		mu   sync.Mutex
++		live = map[string]bool{}
++		all  []string
++		wg   sync.WaitGroup
++	)
++	for g := range 8 {
++		wg.Add(1)
++		go func() {
++			defer wg.Done()
++			for i := range 25 {
++				corr := fmt.Sprintf("corr-life-%d-%d", g, i)
++				subscription := models.AmfEventSubscription{
++					EventList:           []models.AmfEvent{{Type: models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT}},
++					EventNotifyUri:      sink.srv.URL + "/nnwdaf-callback/v1/amf-events/" + corr,
++					NotifyCorrelationId: corr,
++					NfId:                consumerNfID,
++				}
++				subscription.SetAnyUE(true)
++				mode := models.NewAmfEventMode(models.AMFEVENTTRIGGER_CONTINUOUS)
++				mode.SetExpiry(time.Now().Add(time.Hour))
++				subscription.Options = mode
++				created, problem := CreateAMFEventSubscriptionProcedure(models.AmfCreateEventSubscription{Subscription: subscription})
++				if problem != nil {
++					t.Errorf("create: %+v", problem)
++					return
++				}
++				id := created.GetSubscriptionId()
++				mu.Lock()
++				if live[id] {
++					t.Errorf("subscription ID %s given to two live subscriptions", id)
++				}
++				live[id] = true
++				all = append(all, id)
++				mu.Unlock()
++				items := []models.AmfUpdateEventOptionItem{*models.NewAmfUpdateEventOptionItem("replace", "/options/expiry",
++					time.Now().Add(2*time.Hour))}
++				if _, problem := ModifyAMFEventSubscriptionProcedure(id,
++					models.ArrayOfAmfUpdateEventOptionItemAsModifySubscriptionRequest(&items)); problem != nil {
++					t.Errorf("modify %s: %+v", id, problem)
++				}
++				// Under mu: the ID may be given out again as soon as the delete frees it, and the
++				// creator checks it only once it is no longer live here.
++				mu.Lock()
++				if problem := DeleteAMFEventSubscriptionProcedure(id); problem != nil {
++					t.Errorf("delete %s: %+v", id, problem)
++				}
++				delete(live, id)
++				mu.Unlock()
++			}
++		}()
++	}
++	wg.Add(1)
++	go func() {
++		defer wg.Done()
++		for i := range 100 {
++			setRegistered(ue, i%2 == 0)
++		}
++	}()
++	wg.Wait()
++	for _, id := range all {
++		if _, ok := context.AMF_Self().FindEventSubscription(id); ok {
++			t.Errorf("subscription %s left after its delete", id)
++		}
++	}
++	// Reports queued before the deletes are still sent (the queue is drained), so a later report
++	// is told apart by its UE: one that had no event before.
++	later := pooledUe(t, "imsi-001010000000802")
++	setRegistered(later, true)
++	setRegistered(later, false)
++	time.Sleep(500 * time.Millisecond)
++	if n := sink.reportsFor("imsi-001010000000802"); n != 0 {
++		t.Errorf("%d reports of an event after every subscription was deleted", n)
++	}
++}
++
++// reportsFor counts the received reports about supi.
++func (s *notifySink) reportsFor(supi string) int {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	n := 0
++	for _, notification := range s.received {
++		for _, report := range notification.ReportList {
++			if report.GetSupi() == supi {
++				n++
++			}
++		}
++	}
++	return n
++}
++
++// Subscription IDs are never given out twice, so a consumer's late DELETE (or PATCH) for a
++// subscription that ended cannot reach a newer one, of any consumer. The v3.3.2 generator freed
++// the integer at delete and started again at 1 after a restart.
++func TestSubscriptionIDNotReused(t *testing.T) {
++	sink := newNotifySink(t)
++	first := subscribe(t, sink, "corr-id-1", []models.AmfEventType{models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT},
++		subscribeOpts{anyUe: true, expiry: time.Now().Add(time.Hour)})
++	if _, err := uuid.Parse(first); err != nil {
++		t.Errorf("subscription ID %q is not a UUID: %v", first, err)
++	}
++	if problem := DeleteAMFEventSubscriptionProcedure(first); problem != nil {
++		t.Fatalf("delete: %+v", problem)
++	}
++	second := subscribe(t, sink, "corr-id-2", []models.AmfEventType{models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT},
++		subscribeOpts{anyUe: true, expiry: time.Now().Add(time.Hour)})
++	if second == first {
++		t.Fatalf("ID %s given out again after its delete", first)
++	}
++	// The first holder's late DELETE: 404, and the newer subscription stays.
++	if problem := DeleteAMFEventSubscriptionProcedure(first); problem == nil || problem.GetStatus() != http.StatusNotFound {
++		t.Errorf("late delete answered %+v, want 404", problem)
++	}
++	if _, ok := context.AMF_Self().FindEventSubscription(second); !ok {
++		t.Error("the late delete removed the newer subscription")
++	}
++}
++
++// A UE change raised while the subscription is being created, after its immediate report was
++// built, is sent, and the UE's next change is not suppressed as a repeat of the stale immediate
++// report (agent review EE-1, 2026-10-22).
++func TestNotifyChangeDuringCreate(t *testing.T) {
++	sink := newNotifySink(t)
++	ue := pooledUe(t, "imsi-001010000000320")
++	ue.State[models.ACCESSTYPE__3_GPP_ACCESS].Set(context.Registered)
++	beforeNotifierCreated = func() { setRegistered(ue, false) }
++	t.Cleanup(func() { beforeNotifierCreated = nil })
++	subscribe(t, sink, "corr-race-1", []models.AmfEventType{models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT},
++		subscribeOpts{anyUe: true, immediate: true})
++	beforeNotifierCreated = nil
++	if got := rmState(t, sink.next(t).ReportList[0]); got != models.RMSTATE_DEREGISTERED {
++		t.Fatalf("change during create notified %s, want DEREGISTERED", got)
++	}
++	setRegistered(ue, true)
++	if got := rmState(t, sink.next(t).ReportList[0]); got != models.RMSTATE_REGISTERED {
++		t.Errorf("next change notified %s, want REGISTERED", got)
++	}
++	sink.quiet(t, 2)
++}
++
++// createImmediate creates a subscription with immediate reports for one registered UE and
++// returns the create response.
++func createImmediate(t *testing.T, sink *notifySink, ue *context.AmfUe, corr string, mode *models.AmfEventMode) *models.AmfCreatedEventSubscription {
++	t.Helper()
++	ev := models.AmfEvent{Type: models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT}
++	ev.SetImmediateFlag(true)
++	subscription := models.AmfEventSubscription{
++		EventList:           []models.AmfEvent{ev},
++		EventNotifyUri:      sink.srv.URL + "/nnwdaf-callback/v1/amf-events/" + corr,
++		NotifyCorrelationId: corr,
++		NfId:                consumerNfID,
++		Options:             mode,
++	}
++	subscription.SetSupi(ue.Supi)
++	created, problem := CreateAMFEventSubscriptionProcedure(models.AmfCreateEventSubscription{Subscription: subscription})
++	if problem != nil {
++		t.Fatalf("creating the subscription: %+v", problem)
++	}
++	t.Cleanup(func() { _ = DeleteAMFEventSubscriptionProcedure(created.GetSubscriptionId()) })
++	if created.ReportList == nil || len(created.ReportList) != 1 {
++		t.Fatalf("immediate reports %+v, want one", created.ReportList)
++	}
++	return created
++}
++
++// M-AMF-1: the immediate report's state follows the subscription's options (TS 29.518
++// AmfEventState): the UE's copy of the subscription carries them. Without them every
++// immediate report said active, with no remaining duration, whatever the trigger.
++func TestImmediateReportStateFollowsOptions(t *testing.T) {
++	sink := newNotifySink(t)
++	sink.drain(t)
++
++	t.Run("CONTINUOUS with expiry: active, remaining duration", func(t *testing.T) {
++		ue := pooledUe(t, "imsi-001010000000390")
++		ue.State[models.ACCESSTYPE__3_GPP_ACCESS].Set(context.Registered)
++		mode := models.NewAmfEventMode(models.AMFEVENTTRIGGER_CONTINUOUS)
++		mode.SetExpiry(time.Now().Add(time.Hour))
++		state := createImmediate(t, sink, ue, "corr-opt-1", mode).ReportList[0].State
++		if !state.Active || state.RemainDuration == nil || *state.RemainDuration < 3500 || *state.RemainDuration > 3600 {
++			t.Errorf("state %+v, want active with about 3600 s remaining", state)
++		}
++	})
++
++	t.Run("ONE_TIME: the immediate report is the only one", func(t *testing.T) {
++		ue := pooledUe(t, "imsi-001010000000391")
++		ue.State[models.ACCESSTYPE__3_GPP_ACCESS].Set(context.Registered)
++		created := createImmediate(t, sink, ue, "corr-opt-2", models.NewAmfEventMode(models.AMFEVENTTRIGGER_ONE_TIME))
++		if created.ReportList[0].State.Active {
++			t.Errorf("state %+v, want inactive", created.ReportList[0].State)
++		}
++		if _, ok := ue.GetEventSubscription(created.GetSubscriptionId()); ok {
++			t.Error("the UE keeps a ONE_TIME subscription after its only report")
++		}
++	})
++
++	t.Run("CONTINUOUS, maxReports 1: used up by the immediate report", func(t *testing.T) {
++		ue := pooledUe(t, "imsi-001010000000392")
++		ue.State[models.ACCESSTYPE__3_GPP_ACCESS].Set(context.Registered)
++		mode := models.NewAmfEventMode(models.AMFEVENTTRIGGER_CONTINUOUS)
++		one := int32(1)
++		mode.MaxReports = &one
++		created := createImmediate(t, sink, ue, "corr-opt-3", mode)
++		if created.ReportList[0].State.Active {
++			t.Errorf("state %+v, want inactive: maxReports used up", created.ReportList[0].State)
++		}
++	})
++
++	t.Run("no options: active (unchanged)", func(t *testing.T) {
++		ue := pooledUe(t, "imsi-001010000000393")
++		ue.State[models.ACCESSTYPE__3_GPP_ACCESS].Set(context.Registered)
++		if state := createImmediate(t, sink, ue, "corr-opt-4", nil).ReportList[0].State; !state.Active || state.RemainDuration != nil {
++			t.Errorf("state %+v, want active, no remaining duration", state)
++		}
++	})
++}
+diff --git a/service/init.go b/service/init.go
+index 3d5d89a..301a69c 100644
+--- a/service/init.go
++++ b/service/init.go
+@@ -36,6 +36,7 @@ import (
+ 	ngap_service "github.com/omec-project/amf/ngap/service"
+ 	"github.com/omec-project/amf/oam"
+ 	"github.com/omec-project/amf/polling"
++	"github.com/omec-project/amf/producer"
+ 	"github.com/omec-project/amf/producer/callback"
+ 	"github.com/omec-project/amf/tracing"
+ 	"github.com/omec-project/amf/util"
+@@ -151,6 +152,7 @@ func (amf *AMF) Start() {
+ 			communication.AddService(router)
+ 		case models.SERVICENAME_NAMF_EVTS:
+ 			eventexposure.AddService(router)
++			producer.EnableEventNotify()
+ 		case models.SERVICENAME_NAMF_MT:
+ 			mt.AddService(router)
+ 		case models.SERVICENAME_NAMF_LOC:

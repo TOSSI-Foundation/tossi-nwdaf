@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
+#
+# The NWDAF stores its state in a dedicated, authenticated MongoDB (deploy/mongodb-nwdaf/),
+# not in SD-Core's shared, unauthenticated rs0. Recommended for every deployment with a store:
+# the NWDAF's data then has its own credentials.
+#
+# Use it on top of values-nwdaf-dev.yaml, instead of values-nwdaf-lab-memstore.yaml:
+#   helm upgrade sd-core <patched chart> ... -f deploy/helm/values-nwdaf-dev.yaml \
+#     -f deploy/helm/values-nwdaf-lab-dedicated-mongodb.yaml ...
+#
+# The URL, with the nwdaf user's password, is in Secret nwdaf-mongodb-url (key "url") in the
+# NWDAF's namespace, created by the procedure in deploy/mongodb-nwdaf/README.md. The chart
+# mounts it read-only at /etc/nwdaf/mongodb/url; the ConfigMap holds no credentials.
+5g-control-plane:
+  # The Secret file is root-owned with mode 0400; the NWDAF runs as UID/GID 1000 and could not
+  # read it ("mongodb.urlFile: open /etc/nwdaf/mongodb/url: permission denied"). With fsGroup
+  # the kubelet gives the file group 1000 and group read (0440). In
+  # sd-core 5.0.0 only deployment-nwdaf.yaml uses podSecurityContext, so no other NF changes; on
+  # chart main every NF uses it, and 1000 is already its default there.
+  podSecurityContext:
+    fsGroup: 1000
+  config:
+    nwdaf:
+      mongodbUrlSecret: nwdaf-mongodb-url
+      cfgFiles:
+        nwdafcfg.yaml:
+          configuration:
+            mongodb:
+              name: nwdaf
+              urlFile: /etc/nwdaf/mongodb/url

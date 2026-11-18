@@ -1,0 +1,154 @@
+{
+  "kind": "PodMetricsList",
+  "apiVersion": "metrics.k8s.io/v1beta1",
+  "metadata": {},
+  "items": [
+    {
+      "metadata": {
+        "name": "amf-689f789887-xnrhj",
+        "namespace": "aether-5gc",
+        "labels": {
+          "app": "amf",
+          "pod-template-hash": "689f789887",
+          "release": "sd-core"
+        }
+      },
+      "timestamp": "2026-10-24T08:18:11Z",
+      "window": "18.54s",
+      "containers": [
+        {
+          "name": "amf",
+          "usage": {
+            "cpu": "31506418n",
+            "memory": "26592Ki"
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "name": "kafka-controller-0",
+        "namespace": "aether-5gc",
+        "labels": {
+          "app.kubernetes.io/component": "controller-eligible",
+          "app.kubernetes.io/instance": "sd-core",
+          "app.kubernetes.io/managed-by": "Helm",
+          "app.kubernetes.io/name": "kafka",
+          "app.kubernetes.io/part-of": "kafka",
+          "app.kubernetes.io/version": "4.0.0",
+          "apps.kubernetes.io/pod-index": "0",
+          "controller-revision-hash": "kafka-controller-7d884668d9",
+          "helm.sh/chart": "kafka-32.4.3",
+          "statefulset.kubernetes.io/pod-name": "kafka-controller-0"
+        }
+      },
+      "timestamp": "2026-10-24T08:18:02Z",
+      "window": "15.244s",
+      "containers": [
+        {
+          "name": "kafka",
+          "usage": {
+            "cpu": "283933088n",
+            "memory": "567092Ki"
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "name": "nrf-554974b6bf-xxjvq",
+        "namespace": "aether-5gc",
+        "labels": {
+          "app": "nrf",
+          "pod-template-hash": "554974b6bf",
+          "release": "sd-core"
+        }
+      },
+      "timestamp": "2026-10-24T08:18:11Z",
+      "window": "16.711s",
+      "containers": [
+        {
+          "name": "nrf",
+          "usage": {
+            "cpu": "69540601n",
+            "memory": "24692Ki"
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "name": "smf-76cbbb8cd6-29xph",
+        "namespace": "aether-5gc",
+        "labels": {
+          "app": "smf",
+          "pod-template-hash": "76cbbb8cd6",
+          "release": "sd-core"
+        }
+      },
+      "timestamp": "2026-10-24T08:18:11Z",
+      "window": "16.362s",
+      "containers": [
+        {
+          "name": "smf",
+          "usage": {
+            "cpu": "36683535n",
+            "memory": "30740Ki"
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "name": "upf-0",
+        "namespace": "aether-5gc",
+        "labels": {
+          "app": "upf",
+          "apps.kubernetes.io/pod-index": "0",
+          "controller-revision-hash": "upf-6d54659fbc",
+          "release": "sd-core",
+          "statefulset.kubernetes.io/pod-name": "upf-0"
+        }
+      },
+      "timestamp": "2026-10-24T08:18:04Z",
+      "window": "17.447s",
+      "containers": [
+        {
+          "name": "web",
+          "usage": {
+            "cpu": "38825777n",
+            "memory": "34584Ki"
+          }
+        },
+        {
+          "name": "arping",
+          "usage": {
+            "cpu": "4133522n",
+            "memory": "472Ki"
+          }
+        },
+        {
+          "name": "bessd",
+          "usage": {
+            "cpu": "791491633n",
+            "memory": "3018916Ki"
+          }
+        },
+        {
+          "name": "pfcp-agent",
+          "usage": {
+            "cpu": "609503n",
+            "memory": "15224Ki"
+          }
+        },
+        {
+          "name": "routectl",
+          "usage": {
+            "cpu": "152095189n",
+            "memory": "119784Ki"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
+#
+# Input to tools/apibundle: the 3GPP operations the NWDAF serves or consumes
+# Only schemas reachable from these operations (request bodies,
+# parameters, responses and callbacks) are bundled and generated.
+#
+# "priority" decides which file keeps the plain schema name when two files
+# define the same name; the others get their "prefix" (or one derived from the
+# file name). The resulting renames are written to api/codegen/RENAMES.md.
+
+priority:
+  - TS29571_CommonData.yaml
+  - TS29510_Nnrf_NFManagement.yaml
+  - TS29510_Nnrf_NFDiscovery.yaml
+  - TS29520_Nnwdaf_EventsSubscription.yaml
+  - TS29520_Nnwdaf_AnalyticsInfo.yaml
+  - TS29518_Namf_EventExposure.yaml
+  - TS29508_Nsmf_EventExposure.yaml
+  - TS29564_Nupf_EventExposure.yaml
+
+prefixes:
+  TS29508_Nsmf_EventExposure.yaml: Nsmf
+  TS29564_Nupf_EventExposure.yaml: Nupf
+  TS29518_Namf_EventExposure.yaml: Namf
+  TS29520_Nnwdaf_AnalyticsInfo.yaml: NnwdafAnalytics
+  TS29510_Nnrf_NFDiscovery.yaml: NrfDisc
+
+apis:
+  - file: TS29520_Nnwdaf_EventsSubscription.yaml
+    operations:
+      - {path: /subscriptions, method: post}
+      - {path: "/subscriptions/{subscriptionId}", method: put}
+      - {path: "/subscriptions/{subscriptionId}", method: delete}
+  - file: TS29520_Nnwdaf_AnalyticsInfo.yaml
+    operations:
+      - {path: /analytics, method: get}
+  - file: TS29518_Namf_EventExposure.yaml
+    operations:
+      - {path: /subscriptions, method: post}
+      - {path: "/subscriptions/{subscriptionId}", method: patch}
+      - {path: "/subscriptions/{subscriptionId}", method: delete}
+  - file: TS29508_Nsmf_EventExposure.yaml
+    operations:
+      - {path: /subscriptions, method: post}
+      - {path: "/subscriptions/{subId}", method: get}
+      - {path: "/subscriptions/{subId}", method: put}
+      - {path: "/subscriptions/{subId}", method: delete}
+  - file: TS29564_Nupf_EventExposure.yaml
+    operations:
+      - {path: /ee-subscriptions, method: post}
+      - {path: "/ee-subscriptions/{subscriptionId}", method: patch}
+      - {path: "/ee-subscriptions/{subscriptionId}", method: delete}
+  - file: TS29510_Nnrf_NFManagement.yaml
+    operations:
+      - {path: "/nf-instances/{nfInstanceID}", method: put}
+      - {path: "/nf-instances/{nfInstanceID}", method: patch}
+      - {path: "/nf-instances/{nfInstanceID}", method: delete}
+      - {path: "/nf-instances/{nfInstanceID}", method: get}
+      - {path: /subscriptions, method: post}
+      - {path: "/subscriptions/{subscriptionID}", method: delete}
+  - file: TS29510_Nnrf_NFDiscovery.yaml
+    operations:
+      - {path: /nf-instances, method: get}

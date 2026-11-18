@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
+#
+# For isolated tests only: the NWDAF keeps its state in memory and does not connect to any
+# MongoDB (neither SD-Core's shared rs0 nor a dedicated one). Everything is lost on restart.
+#
+# Use it on top of values-nwdaf-dev.yaml:
+#   helm upgrade sd-core <patched chart> ... -f deploy/helm/values-nwdaf-dev.yaml \
+#     -f deploy/helm/values-nwdaf-lab-memstore.yaml ...
+#
+# With a mongodb key present the chart adds no mongodb name/url of its own.
+#
+# NRF registration, heartbeats, discovery, the producer inventory, /healthz and /readyz work as
+# usual; nwdaf_mongodb_up stays 0. Event Exposure subscriptions and
+# analytics subscriptions are held in memory only and do not survive a restart: use
+# values-nwdaf-lab-dedicated-mongodb.yaml for anything else.
+5g-control-plane:
+  config:
+    nwdaf:
+      cfgFiles:
+        nwdafcfg.yaml:
+          configuration:
+            mongodb:
+              enabled: false

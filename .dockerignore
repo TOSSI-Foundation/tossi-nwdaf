@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
+#
+# Keep the image build context to what "make binary" needs (main module sources, the
+# generated types and vendor/). In particular the 3GPP YAMLs never enter the context.
+
+.git
+.github
+bin/
+build/
+.coverage/
+api/3gpp/rel-18/yaml/
+test/
+tools/
+docs/
+config/
+scripts/
+deploy/

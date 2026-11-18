@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
+#
+# Compose suite: `make compose-test` on test/compose/compose.yaml, with the real SD-Core NRF
+# image, the SD-Core AMF and SMF images with the Event Exposure changes, MongoDB and the NWDAF
+# image.
+#
+# The AMF, SMF and NWDAF images are local builds and are not published to any registry, so
+# the job needs a self-hosted runner (labels self-hosted, linux, nwdaf-images) that already
+# holds every image. It runs only when started by hand (workflow_dispatch) and has not yet run
+# on any runner; the suite has so far been run locally only.
+
+name: integration
+
+on:
+  workflow_dispatch:
+    inputs:
+      amf_image: {description: "AMF image in the runner's Docker store", required: true}
+      smf_image: {description: "SMF image in the runner's Docker store", required: true}
+      nwdaf_image: {description: "NWDAF image in the runner's Docker store", required: true}
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: "1.27.1"
+
+jobs:
+  compose:
+    name: S15 compose suite (real NRF, AMF and SMF images)
+    runs-on: [self-hosted, linux, nwdaf-images]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - run: make compose-test
+        env:
+          S15_AMF_IMAGE: ${{ inputs.amf_image }}
+          S15_SMF_IMAGE: ${{ inputs.smf_image }}
+          S15_NWDAF_IMAGE: ${{ inputs.nwdaf_image }}
+          S15_EVIDENCE: build/compose-s15
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compose-s15-logs
+          path: build/compose-s15

@@ -1,0 +1,20 @@
+{
+  "notifyCorrelationId": "5d1e3f2a-9b8c-4d7e-a6f5-0e1d2c3b4a59",
+  "reportList": [
+    {
+      "type": "CONNECTIVITY_STATE_REPORT",
+      "state": {
+        "active": true,
+        "remainReports": 9
+      },
+      "timeStamp": "2026-10-10T12:00:00Z",
+      "supi": "imsi-001010000000002",
+      "cmInfoList": [
+        {
+          "cmState": "IDLE",
+          "accessType": "3GPP_ACCESS"
+        }
+      ]
+    }
+  ]
+}

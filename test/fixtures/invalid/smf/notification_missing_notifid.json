@@ -1,0 +1,8 @@
+{
+  "eventNotifs": [
+    {
+      "event": "PDU_SES_EST",
+      "timeStamp": "2026-10-10T12:00:00Z"
+    }
+  ]
+}

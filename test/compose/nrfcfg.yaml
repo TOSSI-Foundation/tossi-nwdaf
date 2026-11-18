@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
+#
+# The ConfigMap aether-5gc/nrf of an Aether SD-Core deployment, as scripts/realnrf.sh uses
+# it, except: this compose MongoDB, plain http, nfKeepAliveTime 10 s (the heartbeat scenario
+# then takes seconds, not minutes), and an unreachable webuiUri.
+info: {version: 1.0.0, description: NRF S15 compose configuration}
+configuration:
+  MongoDBName: aether
+  MongoDBUrl: mongodb://mongo:27017/?replicaSet=rs0
+  mongoDBStreamEnable: false
+  mongodb: {name: aether, url: "mongodb://mongo:27017/?replicaSet=rs0"}
+  nfKeepAliveTime: 10
+  nfProfileExpiryEnable: true
+  sbi: {bindingIPv4: 0.0.0.0, port: 29510, registerIPv4: nrf, scheme: http}
+  serviceNameList: [nnrf-nfm, nnrf-disc]
+  webuiUri: http://webui.invalid:5001
+logger: {NRF: {debugLevel: info}, Util: {debugLevel: info}}

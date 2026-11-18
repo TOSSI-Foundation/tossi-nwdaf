@@ -1,0 +1,16 @@
+{
+  "subscription": {
+    "eventList": [
+      {
+        "type": "REGISTRATION_STATE_REPORT"
+      }
+    ],
+    "eventNotifyUri": "https://nwdaf:29520/nnwdaf-callback/v1/amf-events/a1",
+    "notifyCorrelationId": "a1",
+    "nfId": "3fa1c2d4-5b6e-4f70-8a91-b2c3d4e5f601",
+    "options": {
+      "trigger": "CONTINUOUS",
+      "expiry": "2026-10-12T12:00:00Z"
+    }
+  }
+}

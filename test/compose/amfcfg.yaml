@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
+#
+# The AMF configuration of an Aether SD-Core deployment (aether-5gc/amf), reduced to what the
+# compose suite exercises: plain http, no database store, no Kafka, no NRF cache, no telemetry.
+# webuiUri is unreachable, so the AMF receives no access and mobility configuration and does
+# not register in the NRF; its Namf_EventExposure service answers regardless.
+info: {version: 1.0.0, description: AMF S15 compose configuration}
+configuration:
+  amfName: AMF
+  amfId: cafe00
+  enableDBStore: false
+  enableNrfCaching: false
+  enableSctpLb: false
+  kafkaInfo: {enableKafka: false}
+  ngapIpList: [0.0.0.0]
+  ngappPort: 38412
+  nrfUri: http://nrf:29510
+  webuiUri: http://webui.invalid:5001
+  sbi: {bindingIPv4: 0.0.0.0, port: 29518, registerIPv4: amf, scheme: http}
+  serviceNameList: [namf-comm, namf-evts, namf-mt, namf-loc, namf-oam]
+  supportDnnList: [internet]
+  security: {integrityOrder: [NIA1, NIA2], cipheringOrder: [NEA0]}
+  networkName: {full: Aether5G, short: Aether}
+  networkFeatureSupport5GS: {enable: true, imsVoPS: 1, emc: 0, emf: 0, iwkN26: 0, mpsi: 0, emcN3: 0, mcsi: 0}
+  t3502Value: 720
+  t3512Value: 3600
+  non3gppDeregistrationTimerValue: 3240
+  t3513: {enable: true, expireTime: 6s, maxRetryTimes: 4}
+  t3522: {enable: true, expireTime: 6s, maxRetryTimes: 4}
+  t3550: {enable: true, expireTime: 6s, maxRetryTimes: 4}
+  t3560: {enable: true, expireTime: 6s, maxRetryTimes: 4}
+  t3565: {enable: true, expireTime: 6s, maxRetryTimes: 4}
+  telemetry: {enabled: false}
+logger: {AMF: {debugLevel: info}, NamfEventExposure: {debugLevel: info}}

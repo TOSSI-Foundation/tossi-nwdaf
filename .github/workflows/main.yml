@@ -1,0 +1,136 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
+#
+# CI for the NWDAF. Every job calls the same Makefile targets used locally,
+# so a green "make check test" on a workstation means a green pipeline.
+# The tool versions match scripts/install-tools.sh and SD-Core CI.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: "1.27.1"
+  GOLANGCI_LINT_VERSION: "v2.13.2"
+
+jobs:
+  build-test:
+    name: build, unit and contract tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Cache fetched 3GPP YAMLs
+        uses: actions/cache@v4
+        with:
+          path: api/3gpp/rel-18/yaml
+          key: 3gpp-rel18-${{ hashFiles('api/3gpp/rel-18/manifest.sha256') }}
+      - run: make build
+      - run: make unit-test
+      - run: make contract-test
+      - run: make fake-peer-test
+
+  integration:
+    name: integration tests (loopback, TLS, binary)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Cache fetched 3GPP YAMLs
+        uses: actions/cache@v4
+        with:
+          path: api/3gpp/rel-18/yaml
+          key: 3gpp-rel18-${{ hashFiles('api/3gpp/rel-18/manifest.sha256') }}
+      - run: make integration-test
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - run: make generate
+      # The build tags of `make lint`: with fewer, helpers used only by the tagged tests (the
+      # MongoDB harness, the real NRF and the compose suite) are reported as unused.
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
+          args: --build-tags integration,helm,mongo,realnrf,compose
+
+  # Offline checks of the Helm chart and OnRamp patches (deploy/helm/README.md). Helm and
+  # kubeconform are installed with the same pinned, checksum-verified versions as locally.
+  helm-check:
+    name: Helm chart patches (lint, template, kubeconform)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Cache fetched 3GPP YAMLs
+        uses: actions/cache@v4
+        with:
+          path: api/3gpp/rel-18/yaml
+          key: 3gpp-rel18-${{ hashFiles('api/3gpp/rel-18/manifest.sha256') }}
+      - name: Cache chart dependencies and schemas
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/helm/cache
+            build/helm/kubeconform-cache
+          key: helm-check-${{ hashFiles('deploy/upstream.env') }}
+      - name: Install helm and kubeconform
+        run: |
+          scripts/install-tools.sh helm kubeconform
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: make helm-check
+
+  hadolint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hadolint/hadolint-action@v3.5.0
+        with:
+          dockerfile: Dockerfile
+
+  # Builds and smoke-tests the image on the runner; nothing is pushed. This job has not yet
+  # run on GitHub-hosted runners.
+  docker-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Cache fetched 3GPP YAMLs
+        uses: actions/cache@v4
+        with:
+          path: api/3gpp/rel-18/yaml
+          key: 3gpp-rel18-${{ hashFiles('api/3gpp/rel-18/manifest.sha256') }}
+      - run: make docker-build DOCKER_TAG=ci
+      - name: Smoke test the image
+        run: |
+          img=5gc-nwdaf:ci
+          docker run --rm "$img" nwdaf --version
+          test "$(docker run --rm "$img" id -u)" = 1000
+          docker run --rm "$img" test -s /etc/ssl/certs/ca-certificates.crt
+          docker run --rm "$img" sh -c 'touch /tmp/write-test'
+          test -z "$(docker run --rm "$img" sh -c 'command -v go || true')"
+
+  reuse:
+    name: REUSE / licence check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: fsfe/reuse-action@v5

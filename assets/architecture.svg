@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Source of assets/architecture.png: rsvg-convert -w 1920 -o assets/architecture.png assets/architecture.svg -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1310" viewBox="0 0 1920 1310" font-family="DejaVu Sans, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2b2b2b"/>
+    </marker>
+    <marker id="arrM" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8e2a5d"/>
+    </marker>
+    <marker id="arrO" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#c2701b"/>
+    </marker>
+    <style>
+      .t1 { font-size: 40px; font-weight: bold; fill: #14213d; }
+      .t2 { font-size: 19px; fill: #3d4a5c; }
+      .ph { font-size: 25px; font-weight: bold; fill: #ffffff; letter-spacing: 1px; }
+      .bh { font-size: 21px; font-weight: bold; fill: #14213d; }
+      .bt { font-size: 15px; fill: #26303d; }
+      .bm { font-size: 13.5px; fill: #5a6573; font-family: DejaVu Sans Mono, monospace; }
+      .lbl { font-size: 15px; font-weight: bold; fill: #14213d; }
+      .lbs { font-size: 13px; fill: #3d4a5c; }
+      .lbm { font-size: 15px; font-weight: bold; fill: #8e2a5d; }
+      .chip { font-size: 15px; font-weight: bold; fill: #ffffff; }
+      .tag { font-size: 12px; font-weight: bold; fill: #ffffff; letter-spacing: 0.5px; }
+      .ft { font-size: 15px; fill: #ffffff; }
+    </style>
+  </defs>
+  <rect width="1920" height="1310" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="40" y="62" class="t1">SD-Core NWDAF</text>
+  <text x="40" y="94" class="t2">A 3GPP Rel-18 NWDAF for SD-Core: NF_LOAD for seven NF types, SLICE_LOAD_LEVEL and NSI_LOAD_LEVEL statistics over Nnwdaf_AnalyticsInfo and Nnwdaf_EventsSubscription</text>
+
+  <!-- ============ SD-Core control plane ============ -->
+  <rect x="40" y="120" width="690" height="920" fill="#eef3f8" stroke="#1f4e79" stroke-width="2"/>
+  <rect x="40" y="120" width="690" height="48" fill="#1f4e79"/>
+  <text x="58" y="153" class="ph">SD-CORE CONTROL PLANE</text>
+
+  <!-- AMF -->
+  <rect x="64" y="188" width="642" height="172" fill="#ffffff" stroke="#c2701b" stroke-width="2.5"/>
+  <text x="84" y="220" class="bh">AMF</text>
+  <rect x="140" y="203" width="92" height="22" rx="3" fill="#c2701b"/><text x="186" y="219" class="tag" text-anchor="middle">MODIFIED</text>
+  <text x="246" y="219" class="bm">omec-project/amf v3.3.2 + changes</text>
+  <text x="84" y="250" class="bt">Namf_EventExposure: REGISTRATION_STATE_REPORT and</text>
+  <text x="84" y="272" class="bt">CONNECTIVITY_STATE_REPORT notified on change (other events:</text>
+  <text x="84" y="294" class="bt">immediate report only); UUID subscription IDs, never reused;</text>
+  <text x="84" y="316" class="bt">subscribe · PATCH renew · delete</text>
+  <text x="84" y="342" class="bm">NF load in the NRF heartbeat (enableNfLoadReport, opt-in)</text>
+
+  <!-- SMF -->
+  <rect x="64" y="380" width="642" height="150" fill="#ffffff" stroke="#c2701b" stroke-width="2.5"/>
+  <text x="84" y="412" class="bh">SMF</text>
+  <rect x="140" y="395" width="92" height="22" rx="3" fill="#c2701b"/><text x="186" y="411" class="tag" text-anchor="middle">MODIFIED</text>
+  <text x="246" y="411" class="bm">omec-project/smf v4.3.3 + changes</text>
+  <text x="84" y="442" class="bt">Nsmf_EventExposure (was 501): PDU_SES_EST and PDU_SES_REL,</text>
+  <text x="84" y="464" class="bt">any-UE and S-NSSAI-filtered subscriptions, immediate report;</text>
+  <text x="84" y="486" class="bt">subscribe · GET · PUT renew · delete</text>
+  <text x="84" y="512" class="bm">NF load in the NRF heartbeat (enableNfLoadReport, opt-in)</text>
+
+  <!-- AUSF, UDM, UDR, PCF, NSSF -->
+  <rect x="64" y="550" width="642" height="154" fill="#ffffff" stroke="#c2701b" stroke-width="2.5"/>
+  <text x="84" y="582" class="bh">AUSF · UDM · UDR · PCF · NSSF</text>
+  <rect x="460" y="565" width="92" height="22" rx="3" fill="#c2701b"/><text x="506" y="581" class="tag" text-anchor="middle">MODIFIED</text>
+  <text x="84" y="608" class="bm">omec-project v3.1.2 (PCF v3.2.2) + changes</text>
+  <text x="84" y="636" class="bt">NF load in the NRF heartbeat (enableNfLoadReport, opt-in):</text>
+  <text x="84" y="658" class="bt">process CPU since the last heartbeat, as a share of nfLoadCpus,</text>
+  <text x="84" y="680" class="bt">else of the CPU limit. Followed for status and load only</text>
+
+  <!-- NRF -->
+  <rect x="64" y="724" width="642" height="118" fill="#ffffff" stroke="#7d8896" stroke-width="2"/>
+  <text x="84" y="756" class="bh">NRF</text>
+  <rect x="140" y="739" width="112" height="22" rx="3" fill="#7d8896"/><text x="196" y="755" class="tag" text-anchor="middle">UNMODIFIED</text>
+  <text x="266" y="755" class="bm">5gc-nrf rel-3.1.2</text>
+  <text x="84" y="786" class="bt">NF registry: stores the NF profiles (with the load and</text>
+  <text x="84" y="808" class="bt">loadTimeStamp of all seven NFs, and the NWDAF's nwdafInfo)</text>
+  <text x="84" y="830" class="bm">Nnrf_NFManagement · Nnrf_NFDiscovery</text>
+
+  <!-- heartbeat bus: each modified NF's load to the NRF -->
+  <path d="M 64 342 L 52 342 L 52 790 L 64 790" stroke="#c2701b" stroke-width="2.5" fill="none" marker-end="url(#arrO)"/>
+  <path d="M 64 512 L 52 512" stroke="#c2701b" stroke-width="2.5" fill="none"/>
+  <path d="M 64 636 L 52 636" stroke="#c2701b" stroke-width="2.5" fill="none"/>
+
+  <!-- UPF -->
+  <rect x="64" y="862" width="642" height="50" fill="#ffffff" stroke="#7d8896" stroke-width="2" stroke-dasharray="6,4"/>
+  <text x="84" y="894" class="bh">UPF</text>
+  <rect x="140" y="877" width="112" height="22" rx="3" fill="#7d8896"/><text x="196" y="893" class="tag" text-anchor="middle">UNMODIFIED</text>
+  <text x="266" y="893" class="bt">Not an NWDAF data source</text>
+
+  <!-- Kubernetes metrics -->
+  <rect x="64" y="932" width="642" height="88" fill="#ffffff" stroke="#7d8896" stroke-width="2"/>
+  <text x="84" y="962" class="bh">Kubernetes metrics API</text>
+  <text x="370" y="961" class="bm">metrics.k8s.io (metrics-server)</text>
+  <text x="84" y="990" class="bt">Pod CPU and memory. Optional; NF_LOAD reports usage only</text>
+  <text x="84" y="1010" class="bt">against an operator-declared per-NF-type budget (none by default)</text>
+
+
+  <!-- ============ NWDAF ============ -->
+  <rect x="1000" y="120" width="880" height="920" fill="#f8eef3" stroke="#8e2a5d" stroke-width="2"/>
+  <rect x="1000" y="120" width="880" height="48" fill="#8e2a5d"/>
+  <text x="1018" y="153" class="ph">SD-CORE NWDAF</text>
+  <rect x="1290" y="133" width="58" height="22" rx="3" fill="#1d7a4c"/><text x="1319" y="149" class="tag" text-anchor="middle">NEW</text>
+  <text x="1862" y="153" class="ph" text-anchor="end">nwdaf -cfg · SBI :29520</text>
+
+  <!-- step chips -->
+  <rect x="1020" y="184" width="200" height="40" fill="#b04a7d"/><text x="1120" y="210" class="chip" text-anchor="middle">1 · COLLECT</text>
+  <rect x="1236" y="184" width="200" height="40" fill="#b04a7d"/><text x="1336" y="210" class="chip" text-anchor="middle">2 · STORE</text>
+  <rect x="1452" y="184" width="200" height="40" fill="#b04a7d"/><text x="1552" y="210" class="chip" text-anchor="middle">3 · COMPUTE</text>
+  <rect x="1668" y="184" width="192" height="40" fill="#b04a7d"/><text x="1764" y="210" class="chip" text-anchor="middle">4 · SERVE</text>
+
+  <!-- Event Exposure collection -->
+  <rect x="1020" y="244" width="400" height="236" fill="#ffffff" stroke="#8e2a5d" stroke-width="2"/>
+  <text x="1036" y="274" class="bh">Event Exposure collection</text>
+  <text x="1036" y="302" class="bt">One subscription per followed AMF or SMF</text>
+  <text x="1036" y="322" class="bt">instance: create, renew, recreate; after a</text>
+  <text x="1036" y="342" class="bt">restart SMF subscriptions are kept (GET),</text>
+  <text x="1036" y="362" class="bt">AMF subscriptions replaced</text>
+  <text x="1036" y="390" class="bt">Notifications checked and counted in</text>
+  <text x="1036" y="410" class="bt">memory only; no raw payload stored</text>
+  <text x="1036" y="440" class="bm">/nnwdaf-callback/v1/amf-events</text>
+  <text x="1036" y="460" class="bm">/nnwdaf-callback/v1/smf-events</text>
+
+  <!-- NRF client -->
+  <rect x="1020" y="500" width="400" height="200" fill="#ffffff" stroke="#8e2a5d" stroke-width="2"/>
+  <text x="1036" y="530" class="bh">NRF client</text>
+  <text x="1036" y="558" class="bt">Registers the NWDAF profile (nwdafInfo:</text>
+  <text x="1036" y="578" class="bt">served analytics) and heartbeats. Every 60 s</text>
+  <text x="1036" y="598" class="bt">discovers the AMF and SMF, and the load-only</text>
+  <text x="1036" y="618" class="bt">types of nrfLoad.nfTypes (AUSF, UDM, UDR,</text>
+  <text x="1036" y="638" class="bt">PCF, NSSF; never subscribed to); keeps each</text>
+  <text x="1036" y="658" class="bt">instance's status and the load and</text>
+  <text x="1036" y="678" class="bt">loadTimeStamp it reports</text>
+
+  <!-- Resource metrics -->
+  <rect x="1020" y="720" width="400" height="120" fill="#ffffff" stroke="#8e2a5d" stroke-width="2" stroke-dasharray="6,4"/>
+  <text x="1036" y="750" class="bh">Resource metrics (optional)</text>
+  <text x="1036" y="778" class="bt">Samples pod CPU/memory, mapped to NF</text>
+  <text x="1036" y="798" class="bt">instances through the producer inventory</text>
+  <text x="1036" y="818" class="bt">(load-only types: one registered API root)</text>
+
+  <!-- Store client -->
+  <rect x="1020" y="860" width="400" height="160" fill="#ffffff" stroke="#8e2a5d" stroke-width="2"/>
+  <text x="1036" y="890" class="bh">Store</text>
+  <text x="1036" y="918" class="bt">EE and NB subscription state only;</text>
+  <text x="1036" y="938" class="bt">no UE data (D-ALL-7 P1)</text>
+  <text x="1036" y="968" class="bt">NRF load and pod metrics samples: in</text>
+  <text x="1036" y="988" class="bt">memory only, for their retention period</text>
+
+  <!-- Analytics engines -->
+  <rect x="1452" y="244" width="408" height="386" fill="#ffffff" stroke="#8e2a5d" stroke-width="2"/>
+  <text x="1468" y="274" class="bh">Analytics engines (in-process)</text>
+  <text x="1468" y="298" class="bt">Engines are enabled in the configuration</text>
+  <rect x="1468" y="314" width="376" height="34" fill="#8e2a5d"/><text x="1656" y="337" class="chip" text-anchor="middle">NF_LOAD</text>
+  <text x="1468" y="372" class="bt">AMF, SMF, AUSF, UDM, UDR, PCF and NSSF</text>
+  <text x="1468" y="392" class="bt">instances: NRF status shares per discovery;</text>
+  <text x="1468" y="412" class="bt">load average and peak from the reported</text>
+  <text x="1468" y="432" class="bt">load; CPU/memory usage against an operator-</text>
+  <text x="1468" y="452" class="bt">declared budget (above 100 when exceeded);</text>
+  <text x="1468" y="472" class="bt">start-up warnings for unusable budgets</text>
+  <rect x="1468" y="490" width="376" height="34" fill="#8e2a5d"/><text x="1656" y="513" class="chip" text-anchor="middle">SLICE_LOAD_LEVEL · NSI_LOAD_LEVEL</text>
+  <text x="1468" y="548" class="bt">Per configured S-NSSAI: PDU sessions ÷</text>
+  <text x="1468" y="568" class="bt">capacity × 100; NSI: the same level, PDU</text>
+  <text x="1468" y="588" class="bt">session mean/variance; one collector with its</text>
+  <text x="1468" y="608" class="bt">own SMF subscriptions (counts in memory)</text>
+
+  <!-- Northbound -->
+  <rect x="1452" y="650" width="408" height="370" fill="#ffffff" stroke="#8e2a5d" stroke-width="2"/>
+  <text x="1468" y="680" class="bh">Nnwdaf services (Rel-18)</text>
+  <text x="1468" y="712" class="lbm">Nnwdaf_AnalyticsInfo</text>
+  <text x="1468" y="734" class="bt">GET statistics: event-id NF_LOAD,</text>
+  <text x="1468" y="754" class="bt">LOAD_LEVEL_INFORMATION or NSI_LOAD_LEVEL</text>
+  <text x="1468" y="786" class="lbm">Nnwdaf_EventsSubscription</text>
+  <text x="1468" y="808" class="bt">Create · modify · delete; PERIODIC and</text>
+  <text x="1468" y="828" class="bt">THRESHOLD notifications; immediate reports;</text>
+  <text x="1468" y="848" class="bt">subscriptions kept in the store across</text>
+  <text x="1468" y="868" class="bt">restarts</text>
+  <text x="1468" y="900" class="bt">Statistics over a past or current period</text>
+  <text x="1468" y="980" class="bm">/nnwdaf-analyticsinfo/v1</text>
+  <text x="1468" y="1000" class="bm">/nnwdaf-eventssubscription/v1</text>
+
+  <!-- internal flows -->
+  <path d="M 1420 362 L 1452 362" stroke="#8e2a5d" stroke-width="2.5" fill="none" marker-end="url(#arrM)"/>
+  <path d="M 1420 600 L 1436 600 L 1436 400 L 1452 400" stroke="#8e2a5d" stroke-width="2.5" fill="none" marker-end="url(#arrM)"/>
+  <path d="M 1420 780 L 1436 780 L 1436 600" stroke="#8e2a5d" stroke-width="2.5" fill="none"/>
+  <path d="M 1656 630 L 1656 650" stroke="#8e2a5d" stroke-width="2.5" fill="none" marker-end="url(#arrM)"/>
+  <path d="M 1420 940 L 1452 940" stroke="#8e2a5d" stroke-width="2.5" fill="none" marker-start="url(#arrM)" marker-end="url(#arrM)"/>
+
+  <!-- ============ cross flows: SD-Core <-> NWDAF ============ -->
+  <!-- AMF -->
+  <path d="M 706 260 L 1020 300" stroke="#2b2b2b" stroke-width="2" fill="none" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <text x="752" y="226" class="lbl">Namf_EventExposure</text>
+  <text x="752" y="244" class="lbs">subscribe / renew ⇄ notify</text>
+  <!-- SMF -->
+  <path d="M 706 440 L 1020 400" stroke="#2b2b2b" stroke-width="2" fill="none" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <text x="752" y="368" class="lbl">Nsmf_EventExposure</text>
+  <text x="752" y="386" class="lbs">subscribe / GET / renew ⇄ notify</text>
+  <path d="M 706 490 L 1452 490" stroke="#2b2b2b" stroke-width="2" fill="none" stroke-dasharray="7,4" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <text x="752" y="512" class="lbs">slice-filtered subscriptions</text>
+  <text x="752" y="530" class="lbs">(slice load collector)</text>
+  <!-- NRF -->
+  <path d="M 706 760 L 930 760 L 930 640 L 1020 640" stroke="#2b2b2b" stroke-width="2" fill="none" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <text x="744" y="700" class="lbl">Nnrf_NFManagement</text>
+  <text x="744" y="718" class="lbl">Nnrf_NFDiscovery</text>
+  <text x="744" y="782" class="lbs">register · heartbeat ·</text>
+  <text x="744" y="798" class="lbs">discover every 60 s</text>
+  <!-- metrics -->
+  <path d="M 706 976 L 770 976 L 770 820 L 1020 820" stroke="#2b2b2b" stroke-width="2" fill="none" stroke-dasharray="7,4" marker-start="url(#arr)"/>
+  <text x="782" y="850" class="lbl">GET pod metrics</text>
+  <text x="782" y="868" class="lbs">namespaced Role, opt-in</text>
+
+  <!-- ============ bottom: MongoDB and consumers ============ -->
+  <rect x="1000" y="1064" width="460" height="130" fill="#eef3f8" stroke="#1f4e79" stroke-width="2"/>
+  <text x="1018" y="1096" class="bh">MongoDB (dedicated)</text>
+  <text x="1018" y="1124" class="bt">Bitnami MongoDB 8.0 replica set with auth</text>
+  <text x="1018" y="1144" class="bt">that initialises itself at start (no exec);</text>
+  <text x="1018" y="1164" class="bt">data on a persistent volume</text>
+  <path d="M 1220 1020 L 1220 1064" stroke="#2b2b2b" stroke-width="2" fill="none" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <text x="1232" y="1048" class="lbs">MongoDB driver</text>
+
+  <rect x="1480" y="1064" width="400" height="130" fill="#ffffff" stroke="#2b2b2b" stroke-width="2"/>
+  <text x="1498" y="1096" class="bh">Analytics consumers</text>
+  <text x="1498" y="1124" class="bt">Any NF or AF using the Nnwdaf APIs;</text>
+  <text x="1498" y="1144" class="bt">nwdafctl, the consumer CLI in this repository</text>
+  <text x="1498" y="1168" class="bm">notifications to notificationURI</text>
+  <path d="M 1656 1020 L 1656 1064" stroke="#2b2b2b" stroke-width="2" fill="none" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <text x="1668" y="1048" class="lbs">requests ⇄ notifications</text>
+
+  <!-- Deployment note -->
+  <rect x="40" y="1064" width="690" height="130" fill="#ffffff" stroke="#7d8896" stroke-width="2"/>
+  <text x="58" y="1096" class="bh">Deployment</text>
+  <text x="58" y="1122" class="bt">NWDAF: patches to the SD-Core Helm chart (5g-control-plane) and Aether</text>
+  <text x="58" y="1142" class="bt">OnRamp; optional per-NF images (config.&lt;nf&gt;.image) and overlays that turn</text>
+  <text x="58" y="1162" class="bt">on NF load reporting. Store: the Bitnami MongoDB chart with the values</text>
+  <text x="58" y="1180" class="bt">and self-init script in deploy/mongodb-nwdaf.</text>
+
+  <!-- Footer -->
+  <rect x="40" y="1216" width="1840" height="76" fill="#14213d"/>
+  <text x="58" y="1246" class="ft"><tspan font-weight="bold">Legend</tspan>   orange = modified SD-Core NF · grey = unmodified · green NEW = this project · dashed = optional · orange line at left = NF load in the NRF heartbeat · arrows = SBI (HTTP/2) unless labelled otherwise</text>
+  <text x="58" y="1274" class="ft"><tspan font-weight="bold">Interfaces</tspan>   Namf_EventExposure · Nsmf_EventExposure · Nnrf_NFManagement · Nnrf_NFDiscovery · Nnwdaf_AnalyticsInfo · Nnwdaf_EventsSubscription · metrics.k8s.io</text>
+</svg>

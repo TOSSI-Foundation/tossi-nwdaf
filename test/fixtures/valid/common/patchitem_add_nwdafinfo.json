@@ -1,0 +1,10 @@
+{
+  "op": "add",
+  "path": "/nwdafInfo",
+  "value": {
+    "servingNfTypeList": [
+      "AMF",
+      "SMF"
+    ]
+  }
+}

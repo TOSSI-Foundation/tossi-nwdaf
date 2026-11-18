@@ -1,0 +1,14 @@
+HTTP 400 Bad Request
+Content-Type: application/problem+json
+{
+  "cause": "MANDATORY_IE_MISSING",
+  "detail": "mandatory IEs are missing",
+  "invalidParams": [
+    {
+      "param": "/notificationURI",
+      "reason": "missing"
+    }
+  ],
+  "status": 400,
+  "title": "Bad Request"
+}

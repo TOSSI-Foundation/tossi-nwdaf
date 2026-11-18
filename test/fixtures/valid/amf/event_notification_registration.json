@@ -1,0 +1,21 @@
+{
+  "notifyCorrelationId": "5d1e3f2a-9b8c-4d7e-a6f5-0e1d2c3b4a59",
+  "reportList": [
+    {
+      "type": "REGISTRATION_STATE_REPORT",
+      "state": {
+        "active": true
+      },
+      "timeStamp": "2026-10-10T12:00:00Z",
+      "subscriptionId": "https://amf:29518/namf-evts/v1/subscriptions/1",
+      "anyUe": true,
+      "supi": "imsi-001010000000002",
+      "rmInfoList": [
+        {
+          "rmState": "DEREGISTERED",
+          "accessType": "3GPP_ACCESS"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,566 @@
+SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+SPDX-License-Identifier: Apache-2.0
+
+Adds the NWDAF to the 5g-control-plane chart (off by default: config.nwdaf.deploy).
+Port of ../0001-5g-control-plane-add-nwdaf.patch to the published SD-Core chart sd-core 5.0.0
+(5g-control-plane 4.2.8; package sha256 92212f853f147e29feb6d6b8125a1cac608d98e3bb7a924c467023c8b998f596),
+the chart Aether OnRamp installs by default. Same NWDAF objects, with three differences:
+  - the images.tags context is the 5.0.0 one;
+  - config.logger (shared by every NF's ConfigMap) is not changed; nwdafcfg.yaml carries
+    its own logger section instead, so enabling the NWDAF changes no other NF's ConfigMap;
+  - config.nwdaf.imagePullPolicy (default "": images.pullPolicy) for a locally imported image.
+Optional (config.nwdaf.resourceMetrics.enabled, default false): a namespaced
+Role and RoleBinding (get, list on pods.metrics.k8s.io) for the nwdaf ServiceAccount and its token mount.
+Apply in sd-core/charts of the unpacked package with: patch -p1 < <this file>
+(or git apply outside any Git working tree).
+
+diff --git a/5g-control-plane/templates/bin/_nwdaf-run.sh.tpl b/5g-control-plane/templates/bin/_nwdaf-run.sh.tpl
+new file mode 100644
+index 0000000..5c100a7
+--- /dev/null
++++ b/5g-control-plane/templates/bin/_nwdaf-run.sh.tpl
+@@ -0,0 +1,25 @@
++#!/bin/sh
++
++# Copyright 2026 coRAN LABS Private Limited
++# Copyright 2024-present Intel Corporation
++# Copyright 2020-present Open Networking Foundation
++#
++# SPDX-License-Identifier: Apache-2.0
++
++set -xe
++
++{{- if .Values.config.coreDump.enabled }}
++cp /usr/local/bin/nwdaf /tmp/coredump/
++{{- end }}
++
++CFGPATH=/tmp
++FILENAME=nwdafcfg.yaml
++# copy config file from configmap (/opt) to a directory a non-root user can write (/tmp)
++cp /opt/$FILENAME $CFGPATH/$FILENAME
++cat $CFGPATH/$FILENAME
++echo ""
++
++# exec, so that the NWDAF replaces this shell and receives the SIGTERM Kubernetes sends on
++# a delete or a rollout: readiness turns false, it deregisters from the NRF, drains the SBI
++# server within shutdownGracePeriod and exits.
++exec env GOTRACEBACK=crash nwdaf -cfg $CFGPATH/$FILENAME
+diff --git a/5g-control-plane/templates/configmap-nwdaf.yaml b/5g-control-plane/templates/configmap-nwdaf.yaml
+new file mode 100644
+index 0000000..637b1ba
+--- /dev/null
++++ b/5g-control-plane/templates/configmap-nwdaf.yaml
+@@ -0,0 +1,96 @@
++{{/*
++# Copyright 2026 coRAN LABS Private Limited
++# Copyright 2020-present Open Networking Foundation
++
++# SPDX-License-Identifier: Apache-2.0
++*/}}
++
++{{- if .Values.config.nwdaf.deploy }}
++
++{{- if not .Values.config.useExistingConfigMap -}}
++{{- $nwdafcfg := index .Values.config.nwdaf.cfgFiles "nwdafcfg.yaml" }}
++{{- $config := index $nwdafcfg "configuration" }}
++{{- if not (hasKey $config "sbi") -}}
++{{- $_ := dict | set $config "sbi" -}}
++{{- end }}
++{{- $sbi := index $config "sbi" }}
++
++{{- if not (hasKey $nwdafcfg "logger") -}}
++{{- $_ := .Values.config.logger | set $nwdafcfg "logger" -}}
++{{- end }}
++
++{{- /* The Service and the probes use these ports, so the NWDAF must listen on them. */}}
++{{- if not (hasKey $sbi "port") -}}
++{{- $_ := .Values.config.nwdaf.sbi.port | set $sbi "port" -}}
++{{- else if ne (int (index $sbi "port")) (int .Values.config.nwdaf.sbi.port) -}}
++{{- fail "nwdafcfg.yaml configuration.sbi.port differs from config.nwdaf.sbi.port; remove it or make them equal" -}}
++{{- end }}
++{{- if not (hasKey $config "metricsPort") -}}
++{{- $_ := .Values.config.nwdaf.prometheus.port | set $config "metricsPort" -}}
++{{- else if ne (int (index $config "metricsPort")) (int .Values.config.nwdaf.prometheus.port) -}}
++{{- fail "nwdafcfg.yaml configuration.metricsPort differs from config.nwdaf.prometheus.port; remove it or make them equal" -}}
++{{- end }}
++
++{{- /* The NWDAF registers this name in the NRF; it must be a dotted FQDN (TS 29.571) and
++       a name in the nwdaf-certs certificate (5g-control-plane.ensure-leaf-cert). */}}
++{{- if not (hasKey $sbi "registerIPv4") -}}
++{{- $clusterDomain := include "5g-control-plane.cluster-domain" . | trim -}}
++{{- $fqdn := printf "nwdaf.%s.svc" .Release.Namespace -}}
++{{- if $clusterDomain -}}
++{{- $fqdn = printf "%s.%s" $fqdn $clusterDomain -}}
++{{- end -}}
++{{- $_ := $fqdn | set $sbi "registerIPv4" -}}
++{{- end }}
++
++{{- /* The NWDAF keeps its own database, not config.mongodb.name. */}}
++{{- if not (hasKey $config "mongodb") -}}
++{{- $_ := dict "name" "nwdaf" "url" .Values.config.mongodb.url | set $config "mongodb" -}}
++{{- end }}
++{{- /* The mounted URL Secret is read only through mongodb.urlFile: without it the NWDAF would
++       use mongodb.url, by default the shared database. */}}
++{{- if and .Values.config.nwdaf.mongodbUrlSecret (not (index $config.mongodb "urlFile")) -}}
++{{- fail "config.nwdaf.mongodbUrlSecret is set but nwdafcfg.yaml configuration.mongodb.urlFile is not; set it to /etc/nwdaf/mongodb/url" -}}
++{{- end }}
++{{- /* D-ALL-7 P1 and N5: the NWDAF's store is its own database with its own credentials, read
++       from config.nwdaf.mongodbUrlSecret, not SD-Core's shared MongoDB. Allowed without it: no
++       store at all (mongodb.enabled false), or config.nwdaf.allowSharedMongodb (development). */}}
++{{- if and (ne (toString (index $config.mongodb "enabled")) "false") (not .Values.config.nwdaf.mongodbUrlSecret) (not .Values.config.nwdaf.allowSharedMongodb) -}}
++{{- fail "config.nwdaf.mongodbUrlSecret is required: the NWDAF's store must be its own database with its own credentials (deploy/mongodb-nwdaf), not the shared MongoDB; set config.nwdaf.allowSharedMongodb=true only for development" -}}
++{{- end }}
++
++{{- /* The resource-metrics adapter and its Role go together: without the Role every read is
++       refused, and the Role without the adapter grants access nothing uses. */}}
++{{- $rmEnabled := (.Values.config.nwdaf.resourceMetrics | default dict).enabled | default false -}}
++{{- if not (hasKey $config "dataCollection") -}}
++{{- $_ := dict | set $config "dataCollection" -}}
++{{- end }}
++{{- $dc := index $config "dataCollection" }}
++{{- if not (hasKey $dc "resourceMetrics") -}}
++{{- if $rmEnabled -}}
++{{- $_ := dict "enabled" true | set $dc "resourceMetrics" -}}
++{{- end }}
++{{- else if ne ((index $dc "resourceMetrics" | default dict).enabled | default false) $rmEnabled -}}
++{{- fail "nwdafcfg.yaml configuration.dataCollection.resourceMetrics.enabled differs from config.nwdaf.resourceMetrics.enabled; remove it or make them equal" -}}
++{{- end }}
++{{- if not $dc -}}
++{{- $_ := unset $config "dataCollection" -}}
++{{- end }}
++{{- end }}
++
++---
++apiVersion: v1
++kind: ConfigMap
++metadata:
++  name: nwdaf
++  labels:
++{{ tuple "nwdaf" . | include "5g-control-plane.metadata_labels" | indent 4 }}
++data:
++  nwdaf-run.sh: |
++{{ tuple "bin/_nwdaf-run.sh.tpl" . | include "5g-control-plane.template" | indent 4 }}
++{{- if not .Values.config.useExistingConfigMap -}}
++{{- range $key, $value := .Values.config.nwdaf.cfgFiles }}
++  {{ $key }}: |-
++{{ toYaml $value | indent 4 }}
++{{- end }}
++{{- end }}
++{{- end }}
+diff --git a/5g-control-plane/templates/deployment-nwdaf.yaml b/5g-control-plane/templates/deployment-nwdaf.yaml
+new file mode 100644
+index 0000000..c2a7cf2
+--- /dev/null
++++ b/5g-control-plane/templates/deployment-nwdaf.yaml
+@@ -0,0 +1,171 @@
++{{/*
++# Copyright 2026 coRAN LABS Private Limited
++# Copyright 2024-present Intel Corporation
++# Copyright 2020-present Open Networking Foundation
++
++# SPDX-License-Identifier: Apache-2.0
++*/}}
++{{- if .Values.config.nwdaf.deploy }}
++{{- $image := printf "%s%s" .Values.images.repository .Values.images.tags.nwdaf }}
++{{- if .Values.config.nwdaf.image }}
++{{- $image = .Values.config.nwdaf.image }}
++{{- end }}
++{{- $probes := .Values.probes }}
++{{ tuple "nwdaf" . | include "5g-control-plane.service_account" }}
++---
++apiVersion: apps/v1
++kind: Deployment
++metadata:
++  name: nwdaf
++  labels:
++{{ tuple "nwdaf" . | include "5g-control-plane.metadata_labels" | indent 4 }}
++spec:
++  replicas: 1
++  # The NWDAF registers in the NRF under a stable NF instance ID and deregisters on
++  # SIGTERM. With a rolling update the old pod's deregistration would remove the new
++  # pod's registration, so the old pod is stopped before the new one starts.
++  strategy:
++    type: Recreate
++  selector:
++    matchLabels:
++{{ tuple "nwdaf" . | include "5g-control-plane.metadata_labels" | indent 6 }}
++  template:
++    metadata:
++      labels:
++{{ tuple "nwdaf" . | include "5g-control-plane.metadata_labels" | indent 8 }}
++      annotations:
++    {{- tuple "nwdaf" . | include "5g-control-plane.certs_pod_annotations" | nindent 8 }}
++    {{- with .Values.config.nwdaf.podAnnotations }}
++    {{- toYaml . | nindent 8 }}
++    {{- end }}
++    spec:
++    {{- if and .Values.podSecurityContext (not .Values.config.coreDump.enabled) }}
++      securityContext:
++{{ toYaml .Values.podSecurityContext | indent 8 }}
++    {{- end }}
++      serviceAccountName: nwdaf
++    {{- if (.Values.config.nwdaf.resourceMetrics | default dict).enabled }}
++      # The resource-metrics adapter authenticates with the ServiceAccount token, which
++      # the chart's ServiceAccounts do not mount by default.
++      automountServiceAccountToken: true
++    {{- end }}
++    {{- if .Values.nodeSelectors.enabled }}
++      nodeSelector:
++        {{ .Values.nodeSelectors.label }}: {{ .Values.nodeSelectors.value | quote }}
++    {{- end }}
++    {{- if hasKey .Values.images "pullSecrets" }}
++      imagePullSecrets:
++{{ toYaml .Values.images.pullSecrets | indent 8 }}
++    {{- end }}
++      initContainers:
++      - name: wait-nwdaf-module
++        image: {{ .Values.images.repository }}{{ .Values.images.tags.init }}
++        imagePullPolicy: {{ .Values.images.pullPolicy }}
++        command: ['sh', '-c', 'until nslookup nwdaf; do echo waiting for nwdaf; sleep 4; done;']
++    {{ tuple "nwdaf" . | include "5g-control-plane.certs_init" | nindent 6 }}
++      {{ if .Values.config.coreDump.enabled }}
++{{ tuple "nwdaf" . | include "5g-control-plane.coredump_init" | nindent 6 }}
++      {{ end }}
++      containers:
++      - name: nwdaf
++        image: {{ $image }}
++        imagePullPolicy: {{ .Values.config.nwdaf.imagePullPolicy | default .Values.images.pullPolicy }}
++      {{ if .Values.config.coreDump.enabled }}
++        securityContext:
++          runAsUser: 0
++      {{ end }}
++        stdin: true
++        tty: true
++        command: ["/opt/nwdaf-run.sh"]
++        env:
++      {{- if eq .Values.config.GIN.mode "release" }}
++        - name: GIN_MODE
++          value: release
++      {{- end }}
++{{ tuple "nwdaf" . | include "5g-control-plane.certs_env" | indent 8 }}
++        - name: POD_IP
++          valueFrom:
++            fieldRef:
++              fieldPath: status.podIP
++        # The shared probes helper checks a TCP port only. The NWDAF serves its own
++        # health endpoints on the metrics port: /healthz never depends on a peer, and
++        # /readyz also requires the NRF registration (readiness.requireNrfRegistration).
++        # The startup probe keeps the TCP check on the SBI port.
++      {{- if $probes.startup.enabled }}
++        startupProbe:
++          tcpSocket:
++            port: {{ .Values.config.nwdaf.sbi.port }}
++          {{- toYaml (omit $probes.startup "enabled") | nindent 10 }}
++      {{- end }}
++      {{- if $probes.liveness.enabled }}
++        livenessProbe:
++          httpGet:
++            path: /healthz
++            port: {{ .Values.config.nwdaf.prometheus.port }}
++          {{- toYaml (omit $probes.liveness "enabled") | nindent 10 }}
++      {{- end }}
++      {{- if $probes.readiness.enabled }}
++        readinessProbe:
++          httpGet:
++            path: /readyz
++            port: {{ .Values.config.nwdaf.prometheus.port }}
++          {{- toYaml (omit $probes.readiness "enabled") | nindent 10 }}
++      {{- end }}
++      {{- if .Values.resources.enabled }}
++        resources:
++{{ toYaml .Values.resources.nwdaf | indent 10 }}
++      {{- end }}
++        volumeMounts:
++        - name: nf-config
++          mountPath: /opt
++      {{- if .Values.config.nwdaf.mongodbUrlSecret }}
++        - name: mongodb-url
++          mountPath: /etc/nwdaf/mongodb
++          readOnly: true
++      {{- end }}
++{{ tuple "nwdaf" . | include "5g-control-plane.certs_volume_mounts" | indent 8 }}
++      {{- if .Values.config.coreDump.enabled }}
++        - name: coredump
++          mountPath: /tmp/coredump
++      {{- end }}
++      volumes:
++      - name: nf-config
++        configMap:
++          name: nwdaf
++          defaultMode: 493
++    {{- with .Values.config.nwdaf.mongodbUrlSecret }}
++      # The MongoDB URL with credentials, read through mongodb.urlFile.
++      - name: mongodb-url
++        secret:
++          secretName: {{ . }}
++          defaultMode: 256
++          items:
++            - key: url
++              path: url
++    {{- end }}
++      - name: certs
++        emptyDir: {}
++      - name: certs-src
++        projected:
++          sources:
++            - secret:
++                name: nwdaf-certs
++                items:
++                  - key: tls.crt
++                    path: tls.crt
++                  - key: tls.key
++                    path: tls.key
++            - secret:
++                name: {{ include "5g-control-plane.shared-ca-secret-name" . }}
++                items:
++                  - key: ca.crt
++                    path: ca.crt
++    {{- if .Values.config.coreDump.enabled }}
++      - name: host-rootfs
++        hostPath:
++          path: /
++      - name: coredump
++        hostPath:
++          path: {{ .Values.config.coreDump.path }}
++    {{- end }}
++{{- end }}
+diff --git a/5g-control-plane/templates/role-nwdaf.yaml b/5g-control-plane/templates/role-nwdaf.yaml
+new file mode 100644
+index 0000000..bc57a01
+--- /dev/null
++++ b/5g-control-plane/templates/role-nwdaf.yaml
+@@ -0,0 +1,37 @@
++{{/*
++# Copyright 2026 coRAN LABS Private Limited
++
++# SPDX-License-Identifier: Apache-2.0
++*/}}
++{{- /* Optional resource metrics (resourceMetrics.enabled): read-only access to the
++       resource metrics API in this namespace, nothing else. Never a ClusterRole. */}}
++{{- if and .Values.config.nwdaf.deploy (.Values.config.nwdaf.resourceMetrics | default dict).enabled }}
++---
++apiVersion: rbac.authorization.k8s.io/v1
++kind: Role
++metadata:
++  name: nwdaf-resource-metrics
++  namespace: {{ .Release.Namespace }}
++  labels:
++{{ tuple "nwdaf" . | include "5g-control-plane.metadata_labels" | indent 4 }}
++rules:
++  - apiGroups: ["metrics.k8s.io"]
++    resources: ["pods"]
++    verbs: ["get", "list"]
++---
++apiVersion: rbac.authorization.k8s.io/v1
++kind: RoleBinding
++metadata:
++  name: nwdaf-resource-metrics
++  namespace: {{ .Release.Namespace }}
++  labels:
++{{ tuple "nwdaf" . | include "5g-control-plane.metadata_labels" | indent 4 }}
++roleRef:
++  apiGroup: rbac.authorization.k8s.io
++  kind: Role
++  name: nwdaf-resource-metrics
++subjects:
++  - kind: ServiceAccount
++    name: nwdaf
++    namespace: {{ .Release.Namespace }}
++{{- end }}
+diff --git a/5g-control-plane/templates/secret-certs.yaml b/5g-control-plane/templates/secret-certs.yaml
+index 472e69e..a02d846 100644
+--- a/5g-control-plane/templates/secret-certs.yaml
++++ b/5g-control-plane/templates/secret-certs.yaml
+@@ -196,3 +196,21 @@ metadata:
+ data:
+ {{ ( include "5g-control-plane.gen-certs" (dict "context" . "name" "ausf") ) | indent 2 }}
+ {{- end }}
++{{- if .Values.config.nwdaf.deploy }}
++---
++apiVersion: v1
++kind: Secret
++type: kubernetes.io/tls
++metadata:
++  name: nwdaf-certs
++  labels:
++{{ tuple "nwdaf" . | include "5g-control-plane.metadata_labels" | indent 4 }}
++  annotations:
++    {{ $sharedCaChecksumAnnotation }}: {{ $caChecksum | quote }}
++    {{ $leafInputsChecksumAnnotation }}: {{ include "5g-control-plane.leaf-cert-inputs-checksum" (dict "context" . "name" "nwdaf") | quote }}
++{{- with .Values.config.nwdaf.serviceAnnotations }}
++{{ toYaml . | nindent 4 }}
++{{- end }}
++data:
++{{ ( include "5g-control-plane.gen-certs" (dict "context" . "name" "nwdaf") ) | indent 2 }}
++{{- end }}
+diff --git a/5g-control-plane/templates/service-nwdaf.yaml b/5g-control-plane/templates/service-nwdaf.yaml
+new file mode 100644
+index 0000000..5fb2622
+--- /dev/null
++++ b/5g-control-plane/templates/service-nwdaf.yaml
+@@ -0,0 +1,41 @@
++{{/*
++# Copyright 2026 coRAN LABS Private Limited
++# Copyright 2020-present Open Networking Foundation
++
++# SPDX-License-Identifier: Apache-2.0
++*/}}
++
++{{- if .Values.config.nwdaf.deploy }}
++---
++apiVersion: v1
++kind: Service
++metadata:
++  name: nwdaf
++  labels:
++{{ tuple "nwdaf" . | include "5g-control-plane.metadata_labels" | indent 4 }}
++spec:
++  type: {{ .Values.config.nwdaf.serviceType }}
++{{- if .Values.config.nwdaf.externalIp }}
++  externalIPs:
++    - {{ .Values.config.nwdaf.externalIp }}
++{{- end }}
++  selector:
++{{ tuple "nwdaf" . | include "5g-control-plane.metadata_labels" | indent 4 }}
++  ports:
++  - name: prometheus-exporter
++    port: {{ .Values.config.nwdaf.prometheus.port }}
++    protocol: TCP
++{{- if eq .Values.config.nwdaf.serviceType "NodePort" }}
++{{- if .Values.config.nwdaf.prometheus.nodePort }}
++    nodePort: {{ .Values.config.nwdaf.prometheus.nodePort }}
++{{- end }}
++{{- end }}
++  - name: sbi
++    port: {{ .Values.config.nwdaf.sbi.port }}
++    protocol: TCP
++{{- if eq .Values.config.nwdaf.serviceType "NodePort" }}
++{{- if .Values.config.nwdaf.sbi.nodePort }}
++    nodePort: {{ .Values.config.nwdaf.sbi.nodePort }}
++{{- end }}
++{{- end }}
++{{- end }}
+diff --git a/5g-control-plane/templates/servicemonitor.yaml b/5g-control-plane/templates/servicemonitor.yaml
+index c5c59aa..c2c2881 100644
+--- a/5g-control-plane/templates/servicemonitor.yaml
++++ b/5g-control-plane/templates/servicemonitor.yaml
+@@ -12,6 +12,7 @@
+     (dict "name" "metricfunc" "enabled" .Values.config.metricfunc.deploy)
+     (dict "name" "nrf" "enabled" .Values.config.nrf.deploy)
+     (dict "name" "nssf" "enabled" .Values.config.nssf.deploy)
++    (dict "name" "nwdaf" "enabled" .Values.config.nwdaf.deploy)
+     (dict "name" "pcf" "enabled" .Values.config.pcf.deploy)
+     (dict "name" "smf" "enabled" .Values.config.smf.deploy)
+     (dict "name" "udm" "enabled" .Values.config.udm.deploy)
+diff --git a/5g-control-plane/values.yaml b/5g-control-plane/values.yaml
+index 3bd5b39..e38a971 100644
+--- a/5g-control-plane/values.yaml
++++ b/5g-control-plane/values.yaml
+@@ -19,6 +19,9 @@ images:
+     metricfunc: metricfunc:rel-2.1.2
+     sctplb: sctplb:rel-1.9.2
+     upfadapter: upfadapter:rel-2.2.0
++    # Not published under images.repository yet: set config.nwdaf.image to the full
++    # reference of an image you built (see config.nwdaf below).
++    nwdaf: 5gc-nwdaf:0.1.0-dev
+   pullPolicy: IfNotPresent
+ 
+ nodeSelectors:
+@@ -139,6 +142,14 @@ resources:
+       cpu: 1
+       memory: 1Gi
+ 
++  nwdaf:
++    requests:
++      cpu: 1
++      memory: 1Gi
++    limits:
++      cpu: 1
++      memory: 1Gi
++
+ kafka:
+   deploy: false
+   fullnameOverride: kafka
+@@ -817,6 +828,82 @@ config:
+             brokerPort: 9092
+             topicName: "sdcore-data-source-smf"
+ 
++  # Network Data Analytics Function (3GPP Release 18). Off by default.
++  nwdaf:
++    deploy: false
++    # Full image reference; overrides images.repository + images.tags.nwdaf when set.
++    image: ""
++    # Pull policy of the nwdaf container; images.pullPolicy when empty. Use Never for an
++    # image imported into the node's container runtime rather than pulled.
++    imagePullPolicy: ""
++    # Name of a Secret whose key "url" holds the NWDAF's MongoDB URL with credentials. When
++    # set, it is mounted at /etc/nwdaf/mongodb/url; point mongodb.urlFile in nwdafcfg.yaml
++    # there, and leave mongodb.url out (no credentials in the ConfigMap).
++    mongodbUrlSecret: ""
++    # Allow the NWDAF's store on SD-Core's shared MongoDB (config.mongodb.url) without its own
++    # credentials. For development only: a deployment sets mongodbUrlSecret (deploy/mongodb-nwdaf).
++    allowSharedMongodb: false
++    # Optional resource metrics: NF CPU and memory from the
++    # Kubernetes resource metrics API (metrics.k8s.io), read in this namespace only. When
++    # true the chart adds a namespaced Role (get, list on pods.metrics.k8s.io) and its
++    # RoleBinding to the nwdaf ServiceAccount, mounts that ServiceAccount's token in the pod,
++    # and sets configuration.dataCollection.resourceMetrics.enabled in nwdafcfg.yaml. No
++    # cluster-scoped object is created.
++    resourceMetrics:
++      enabled: false
++    podAnnotations:
++      field.cattle.io/workloadMetrics: '[{"path":"/metrics","port":9089,"schema":"HTTP"}]'
++    serviceType: ClusterIP
++    # Serves /metrics, /healthz (liveness) and /readyz (readiness). The chart sets
++    # metricsPort in nwdafcfg.yaml from this value.
++    prometheus:
++      port: 9089
++      # Provide nodePort when serviceType is NodePort
++      # nodePort:
++    sbi:
++      port: 29520
++      # Provide nodePort when serviceType is NodePort
++      # nodePort:
++    cfgFiles:
++      # The chart adds these keys when they are absent: logger (config.logger),
++      # sbi.port, metricsPort, sbi.registerIPv4 (the full Service name,
++      # nwdaf.<namespace>.svc.<config.certs.clusterDomain>, which the NWDAF registers
++      # in the NRF and the certificate covers), and mongodb (database "nwdaf" at
++      # config.mongodb.url). On this 5.0.0 port, logger is set here rather than added
++      # to the shared config.logger, so the other NFs' ConfigMaps stay unchanged.
++      nwdafcfg.yaml:
++        logger:
++          NWDAF:
++            debugLevel: info
++          Util:
++            debugLevel: info
++        info:
++          version: 1.0.0
++          description: NWDAF initial local configuration
++        configuration:
++          nwdafName: NWDAF
++          # Sent to the NRF in the NF profile; set it to the core's PLMN(s).
++          plmnList:
++            - mcc: "001"
++              mnc: "01"
++          nrfUri: https://nrf:29510
++          sbi:
++            scheme: https
++            bindingIPv4: "0.0.0.0"
++            tls:
++              pem: /var/run/certs/tls.crt
++              key: /var/run/certs/tls.key
++          serviceNameList:
++            - nnwdaf-eventssubscription
++            - nnwdaf-analyticsinfo
++          # Keep false with the SD-Core NRF v3.1.2: producers are
++          # followed by NRF discovery; status subscriptions there can block NFRegister.
++          nrf:
++            statusSubscriptions: false
++          readiness:
++            requireNrfRegistration: true
++          shutdownGracePeriod: 10s
++
+ servicemonitor:
+   enabled: false
+   additionalLabels: {}

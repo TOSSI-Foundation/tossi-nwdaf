@@ -1,0 +1,25 @@
+From 8017ac805796abfd3fa11d54f4e80dd78e19c28b Mon Sep 17 00:00:00 2001
+From: Mragank Gautam <mragankgautam17@gmail.com>
+Date: Fri, 30 Oct 2026 07:23:35 +0000
+Subject: [PATCH 4/4] Wrap the Event Exposure scope comment
+
+---
+ producer/event_exposure.go | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/producer/event_exposure.go b/producer/event_exposure.go
+index aaa1ff2..bafe40a 100644
+--- a/producer/event_exposure.go
++++ b/producer/event_exposure.go
+@@ -36,8 +36,9 @@ import (
+ //
+ // UPF_INFO is accepted and not reported: it needs ServiceExperience or DnPerformance
+ // (features 17, 18), which this SMF does not support, and the response's supportedFeatures
+-// says so. QOS_MON is answered 501: its reports come from the UPF (§4.2.2.2 NOTE 3, TS 29.564). Other events, group subscriptions, periodic reporting, sampling and group reporting
+-// are answered 501.
++// says so. QOS_MON is answered 501: its reports come from the UPF (§4.2.2.2 NOTE 3, TS 29.564).
++// Other events, group subscriptions, periodic reporting, sampling and group reporting are
++// answered 501.
+ //
+ // ERIR is not supported, so an immediate report (ImmeRep) is sent as notifications once the
+ // response has been written (§4.2.3.2).

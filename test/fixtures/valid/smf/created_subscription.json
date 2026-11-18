@@ -1,0 +1,12 @@
+{
+  "anyUeInd": true,
+  "subId": "42",
+  "notifId": "7e8f9a0b-1c2d-4e3f-8a4b-5c6d7e8f9a0b",
+  "notifUri": "https://nwdaf:29520/nnwdaf-callback/v1/smf-events/7e8f9a0b-1c2d-4e3f-8a4b-5c6d7e8f9a0b",
+  "eventSubs": [
+    {
+      "event": "PDU_SES_EST"
+    }
+  ],
+  "ImmeRep": false
+}

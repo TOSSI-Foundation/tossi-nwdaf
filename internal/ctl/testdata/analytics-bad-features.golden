@@ -1,0 +1,14 @@
+HTTP 400 Bad Request
+Content-Type: application/problem+json
+{
+  "cause": "OPTIONAL_QUERY_PARAM_INCORRECT",
+  "detail": "supported-features is not a hexadecimal supportedFeatures value",
+  "invalidParams": [
+    {
+      "param": "supported-features",
+      "reason": "not hexadecimal, or given more than once"
+    }
+  ],
+  "status": 400,
+  "title": "Bad Request"
+}

@@ -1,0 +1,14 @@
+HTTP 400 Bad Request
+Content-Type: application/problem+json
+{
+  "cause": "MANDATORY_IE_INCORRECT",
+  "detail": "the requested analytics events are not supported by this NWDAF",
+  "invalidParams": [
+    {
+      "param": "/eventSubscriptions/0/event",
+      "reason": "analytics event not supported by this NWDAF"
+    }
+  ],
+  "status": 400,
+  "title": "Bad Request"
+}
