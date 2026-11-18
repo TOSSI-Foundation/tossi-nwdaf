@@ -67,4 +67,4 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 )
 
-replace github.com/TOSSI-Foundation/Tossi-libs => ../../Tossi-libs
+replace github.com/TOSSI-Foundation/Tossi-libs => ../tossi-libs
