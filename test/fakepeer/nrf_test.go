@@ -6,9 +6,9 @@
 // Package fakepeer tests the NWDAF's NRF client and registration lifecycle over real
 // HTTP against the in-process fake NRF (test/fakenrf), on the loopback interface.
 //
-// These are FAKE-NRF tests. In SD-Core mode the fake reproduces the SD-Core NRF
+// These are FAKE-NRF tests. In TossiCore mode the fake reproduces the TossiCore NRF
 // behaviours listed in the test/fakenrf package comment, but passing them does not show
-// interoperability with a running SD-Core NRF; that is tested against the real NRF image
+// interoperability with a running TossiCore NRF; that is tested against the real NRF image
 // (test/integration).
 package fakepeer
 
@@ -138,10 +138,10 @@ func TestRegisterInBothModes(t *testing.T) {
 		name          string
 		mode          fakenrf.Mode
 		keepNwdafInfo bool
-		// replaceIs201: the SD-Core NRF answers 201 also when it replaces a profile
+		// replaceIs201: the TossiCore NRF answers 201 also when it replaces a profile
 		// (nrf v3.1.2 producer/nf_management.go:68-87); TS 29.510 says 200.
 		replaceIs201 bool
-	}{{"3GPP NRF", fakenrf.ThreeGPP, true, false}, {"SD-Core-like NRF", fakenrf.SDCore, false, true}} {
+	}{{"3GPP NRF", fakenrf.ThreeGPP, true, false}, {"TossiCore-like NRF", fakenrf.TossiCore, false, true}} {
 		t.Run(mode.name, func(t *testing.T) {
 			cfg := config(t)
 			nrf := fakenrf.New(t, fakenrf.Options{Mode: mode.mode, HeartBeatTimer: 30})
@@ -186,8 +186,8 @@ func TestPatchBehaviour(t *testing.T) {
 	profile := consumer.BuildNFProfile(cfg)
 	heartbeat := []gen.PatchItem{{Op: gen.PatchOperationReplace, Path: "/nfStatus", Value: gen.NFStatusREGISTERED}}
 
-	t.Run("SD-Core-like NRF: 200 with the profile; json-patch media type", func(t *testing.T) {
-		nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore, HeartBeatTimer: 20})
+	t.Run("TossiCore-like NRF: 200 with the profile; json-patch media type", func(t *testing.T) {
+		nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore, HeartBeatTimer: 20})
 		api := consumer.NewNRF(nrf.URL(), newClient(t, client.Options{}))
 		if _, err := api.Register(ctx(t), profile); err != nil {
 			t.Fatal(err)
@@ -217,13 +217,13 @@ func TestPatchBehaviour(t *testing.T) {
 	})
 
 	t.Run("nwdafInfo PATCH reaches the stored profile", func(t *testing.T) {
-		nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore})
+		nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore})
 		api := consumer.NewNRF(nrf.URL(), newClient(t, client.Options{}))
 		if _, err := api.Register(ctx(t), profile); err != nil {
 			t.Fatal(err)
 		}
 		if nrf.Profile(profile.NfInstanceId)["nwdafInfo"] != nil {
-			t.Fatal("the SD-Core-like fake should have dropped nwdafInfo at registration")
+			t.Fatal("the TossiCore-like fake should have dropped nwdafInfo at registration")
 		}
 		patch := []gen.PatchItem{{Op: gen.PatchOperationAdd, Path: "/nwdafInfo", Value: profile.NwdafInfo}}
 		if _, err := api.Update(ctx(t), profile.NfInstanceId, patch); err != nil {
@@ -243,11 +243,11 @@ func TestPatchBehaviour(t *testing.T) {
 		}
 	})
 
-	// The SD-Core NRF answers a PATCH for an instance it does not know with 500
+	// The TossiCore NRF answers a PATCH for an instance it does not know with 500
 	// SYSTEM_FAILURE (nrf v3.1.2 producer/nf_management.go:481-503), so the NWDAF cannot
 	// tell "forgotten" from "failed"; the registrar registers again after either.
-	t.Run("unknown instance, SD-Core-like NRF: 500 SYSTEM_FAILURE, not ErrNotFound", func(t *testing.T) {
-		nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore})
+	t.Run("unknown instance, TossiCore-like NRF: 500 SYSTEM_FAILURE, not ErrNotFound", func(t *testing.T) {
+		nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore})
 		_, err := consumer.NewNRF(nrf.URL(), newClient(t, client.Options{})).Update(ctx(t), profile.NfInstanceId, heartbeat)
 		var se *client.StatusError
 		if errors.Is(err, consumer.ErrNotFound) || !errors.As(err, &se) || se.Status != http.StatusInternalServerError ||
@@ -278,12 +278,12 @@ func TestDeregisterAndGet(t *testing.T) {
 		name string
 		opts fakenrf.Options
 		// secondDeleteNotFound: a DELETE for an already removed instance gets 404, as
-		// TS 29.510 says. The SD-Core NRF answers 204 instead (nrf v3.1.2
+		// TS 29.510 says. The TossiCore NRF answers 204 instead (nrf v3.1.2
 		// producer/nf_management.go:315-371).
 		secondDeleteNotFound bool
 	}{
 		{"3GPP NRF", fakenrf.Options{}, true},
-		{"SD-Core-like NRF (1 s deregistration)", fakenrf.Options{Mode: fakenrf.SDCore, DeregisterDelay: fakenrf.SDCoreDeregisterDelay}, false},
+		{"TossiCore-like NRF (1 s deregistration)", fakenrf.Options{Mode: fakenrf.TossiCore, DeregisterDelay: fakenrf.TossiCoreDeregisterDelay}, false},
 	} {
 		t.Run(mode.name, func(t *testing.T) {
 			nrf := fakenrf.New(t, mode.opts)
@@ -322,10 +322,10 @@ func TestDeregisterAndGet(t *testing.T) {
 }
 
 // TestNotificationWithoutProfile: an NF_REGISTERED notification without nfProfile (what
-// the SD-Core NRF sends) leads to an NFProfileRetrieval; one with a profile does not; an
+// the TossiCore NRF sends) leads to an NFProfileRetrieval; one with a profile does not; an
 // NF_DEREGISTERED notification needs no profile.
 func TestNotificationWithoutProfile(t *testing.T) {
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore})
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore})
 	nrf.Store(map[string]any{"nfInstanceId": amfID, "nfType": "AMF", "nfStatus": "REGISTERED", "fqdn": "amf.aether-5gc.svc.cluster.local"})
 	api := consumer.NewNRF(nrf.URL(), newClient(t, client.Options{}))
 	uri := nrf.URL() + "/nnrf-nfm/v1/nf-instances/" + amfID
@@ -445,12 +445,12 @@ func (l *lifecycle) expect(want ...string) {
 	}
 }
 
-// TestLifecycleAgainstSDCoreLikeNRF walks the whole registration lifecycle against the
-// SD-Core-like fake: NRF unavailable at startup, registration, nwdafInfo workaround,
-// heartbeat, NRF restart (profile forgotten), recovery, deregistration (with the SD-Core
+// TestLifecycleAgainstTossiCoreLikeNRF walks the whole registration lifecycle against the
+// TossiCore-like fake: NRF unavailable at startup, registration, nwdafInfo workaround,
+// heartbeat, NRF restart (profile forgotten), recovery, deregistration (with the TossiCore
 // NRF's 1 s deregistration delay).
-func TestLifecycleAgainstSDCoreLikeNRF(t *testing.T) {
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore, HeartBeatTimer: 30, DeregisterDelay: fakenrf.SDCoreDeregisterDelay})
+func TestLifecycleAgainstTossiCoreLikeNRF(t *testing.T) {
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore, HeartBeatTimer: 30, DeregisterDelay: fakenrf.TossiCoreDeregisterDelay})
 	nrf.SetDown(true)
 	l := startLifecycle(t, nrf)
 
@@ -473,7 +473,7 @@ func TestLifecycleAgainstSDCoreLikeNRF(t *testing.T) {
 	l.expect("PUT", "PATCH /nwdafInfo", "PATCH /nfStatus")
 
 	nrf.Forget(l.id) // NRF restart
-	l.advance()      // heartbeat -> 500 (how the SD-Core NRF answers for an unknown instance) -> register -> nwdafInfo
+	l.advance()      // heartbeat -> 500 (how the TossiCore NRF answers for an unknown instance) -> register -> nwdafInfo
 	l.expect("PUT", "PATCH /nwdafInfo", "PATCH /nfStatus", "PATCH /nfStatus", "PUT", "PATCH /nwdafInfo")
 	if nrf.Profile(l.id)["nwdafInfo"] == nil {
 		t.Fatal("nwdafInfo not restored after the NRF restart")
@@ -491,8 +491,8 @@ func TestLifecycleAgainstSDCoreLikeNRF(t *testing.T) {
 }
 
 // TestRecoveryAfterRestartOf3GPPNRF: a conformant NRF answers the heartbeat for a forgotten
-// profile with 404; the NWDAF registers again (the SD-Core 500 case is in
-// TestLifecycleAgainstSDCoreLikeNRF). The 3GPP NRF keeps nwdafInfo, so no extra PATCH.
+// profile with 404; the NWDAF registers again (the TossiCore 500 case is in
+// TestLifecycleAgainstTossiCoreLikeNRF). The 3GPP NRF keeps nwdafInfo, so no extra PATCH.
 func TestRecoveryAfterRestartOf3GPPNRF(t *testing.T) {
 	nrf := fakenrf.New(t, fakenrf.Options{HeartBeatTimer: 30})
 	l := startLifecycle(t, nrf)
@@ -507,13 +507,13 @@ func TestRecoveryAfterRestartOf3GPPNRF(t *testing.T) {
 }
 
 func TestHeartbeatFailureAndRecovery(t *testing.T) {
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore, HeartBeatTimer: 30})
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore, HeartBeatTimer: 30})
 	l := startLifecycle(t, nrf)
 	l.waitIdle()
 
 	nrf.FailNext(http.StatusServiceUnavailable) // the next heartbeat fails
 	l.advance()                                 // heartbeat 503 -> register again -> nwdafInfo again
-	// The SD-Core-like NRF drops nwdafInfo at every PUT, so the workaround is re-applied.
+	// The TossiCore-like NRF drops nwdafInfo at every PUT, so the workaround is re-applied.
 	l.expect("PUT", "PATCH /nwdafInfo", "PATCH /nfStatus", "PUT", "PATCH /nwdafInfo")
 	if !l.reg.Registered() {
 		t.Error("not registered after recovery")
@@ -521,7 +521,7 @@ func TestHeartbeatFailureAndRecovery(t *testing.T) {
 }
 
 func TestRejectedNwdafInfoKeepsRegistration(t *testing.T) {
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore, HeartBeatTimer: 30})
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore, HeartBeatTimer: 30})
 	nrf.RejectNwdafInfo(true)
 	l := startLifecycle(t, nrf)
 	l.waitIdle()
@@ -534,7 +534,7 @@ func TestRejectedNwdafInfoKeepsRegistration(t *testing.T) {
 }
 
 func TestDeregisterWithNRFDown(t *testing.T) {
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore})
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore})
 	l := startLifecycle(t, nrf)
 	l.waitIdle()
 	nrf.SetDown(true)

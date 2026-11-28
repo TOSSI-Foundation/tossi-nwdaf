@@ -21,10 +21,8 @@ vendor/
 
 # Local working material that is not part of the repository
 /docs/
-/PROJECT_NWDAF_SDCORE_HISTORY.md
-/sdcore_status_cmds.md
 /graphify-out/
 /pristine/
-/SD-Core_NWDAF_Architecture.png
+/TossiCore_NWDAF_Architecture.png
 /scripts/render-phase2-diagram.sh
 /tools/png2jpeg/

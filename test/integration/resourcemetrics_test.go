@@ -54,7 +54,7 @@ func newFakeMetricsAPI(t *testing.T, token string) *fakeMetricsAPI {
 		ts := time.Now().UTC().Add(-2 * time.Second).Format(time.RFC3339)
 		item := func(name, app, cpu, mem string) map[string]any {
 			return map[string]any{
-				"metadata":   map[string]any{"name": name, "namespace": "aether-5gc", "labels": map[string]string{"app": app, "release": "sd-core"}},
+				"metadata":   map[string]any{"name": name, "namespace": "aether-5gc", "labels": map[string]string{"app": app, "release": "tossi-core"}},
 				"timestamp":  ts,
 				"window":     "15s",
 				"containers": []any{map[string]any{"name": app, "usage": map[string]string{"cpu": cpu, "memory": mem}}},

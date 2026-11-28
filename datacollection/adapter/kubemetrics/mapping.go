@@ -14,7 +14,7 @@ import (
 	"github.com/TOSSI-Foundation/tossi-nwdaf/observation"
 )
 
-// Workload maps the pods of one NF Deployment to an NF type. In the SD-Core chart every
+// Workload maps the pods of one NF Deployment to an NF type. In the TossiCore chart every
 // NF's Deployment and Service select the pod label app=<name>, and the NF registers in the
 // NRF under its Service name (AMF fqdn "amf", SMF ipv4Addresses ["smf"]). So the label
 // value is also the host of the NF's API root.
@@ -38,7 +38,7 @@ type Resolver interface {
 
 // resolveInstance returns the one inventory instance of w's type whose API root host is w's
 // Service ("smf", or "smf.<namespace>[.svc…]"), with the quality flag that explains a
-// failure. IP addresses never match: the SD-Core NFs register Service names, and an IP match
+// failure. IP addresses never match: the TossiCore NFs register Service names, and an IP match
 // would depend on pod addresses that change on every restart.
 func resolveInstance(r Resolver, w Workload, namespace string) (string, observation.Quality) {
 	if r == nil {

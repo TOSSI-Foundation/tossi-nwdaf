@@ -71,7 +71,7 @@ type AmfCreated struct {
 	Expiry  time.Time
 	Reports []gen.AmfEventReport // immediate reports (reportList)
 	Body    []byte               // the 201 body as received, kept for the immediate reports
-	// Features negotiated: supportedFeatures of the 201, empty when absent (the SD-Core AMF
+	// Features negotiated: supportedFeatures of the 201, empty when absent (the TossiCore AMF
 	// sends none).
 	Features features.Set
 	// Deviations of the response from TS 29.518 (counted by the caller).
@@ -80,7 +80,7 @@ type AmfCreated struct {
 
 // AmfSubscribe sends Namf_EventExposure Subscribe (POST {apiRoot}/namf-evts/v1/subscriptions,
 // TS 29.518 §5.3.2.2.2). A non-2xx answer is returned as *client.StatusError.
-// The SD-Core AMF answers 201 without Location and with a bare integer subscriptionId:
+// The TossiCore AMF answers 201 without Location and with a bare integer subscriptionId:
 // the URI is then built from the collection URI.
 func (e *EventExposure) AmfSubscribe(ctx context.Context, apiRoot string, req gen.AmfCreateEventSubscription) (*AmfCreated, error) {
 	const op = "AmfEventExposureSubscribe"
@@ -157,7 +157,7 @@ func (e *EventExposure) AmfRenew(ctx context.Context, uri string, expiry time.Ti
 }
 
 // AmfUnsubscribe sends Namf_EventExposure Unsubscribe (DELETE {uri}, TS 29.518 §5.3.2.3).
-// 204 is the defined answer; the SD-Core AMF answers 200 with {}, a success counted as
+// 204 is the defined answer; the TossiCore AMF answers 200 with {}, a success counted as
 // interop.UnexpectedSuccessCode. 404 means the subscription is already gone.
 func (e *EventExposure) AmfUnsubscribe(ctx context.Context, uri string) ([]interop.Deviation, error) {
 	const op = "AmfEventExposureUnsubscribe"

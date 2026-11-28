@@ -6,7 +6,7 @@
 package datacollection
 
 // Logic tests of the manager against the fakeProducer test double (producer_test.go).
-// They are not evidence of interoperability with the SD-Core AMF or SMF.
+// They are not evidence of interoperability with the TossiCore AMF or SMF.
 
 import (
 	"context"
@@ -196,10 +196,10 @@ func (h *harness) accepted(kind store.Kind) int {
 	return h.rec.get(h.rec.notifs)[string(kind)+"/accepted"]
 }
 
-// TestAMFSubscribeSDCoreQuirks: the request the NWDAF sends; the SD-Core AMF's 201 without
+// TestAMFSubscribeTossiCoreQuirks: the request the NWDAF sends; the TossiCore AMF's 201 without
 // Location and with a bare ID; immediate reports kept with source "immediate".
-func TestAMFSubscribeSDCoreQuirks(t *testing.T) {
-	h := start(t, setup{amfMode: modeSDCore, amfEnabled: true, before: func(h *harness) {
+func TestAMFSubscribeTossiCoreQuirks(t *testing.T) {
+	h := start(t, setup{amfMode: modeTossiCore, amfEnabled: true, before: func(h *harness) {
 		h.amf.reports = []gen.AmfEventReport{{
 			Type: evRegistration, State: gen.AmfEventState{Active: true}, TimeStamp: t0.Add(-time.Minute),
 			Supi: ptr("imsi-001010000000001"), AnyUe: ptr(true),
@@ -254,7 +254,7 @@ func TestAMFSubscribeSpec(t *testing.T) {
 
 // TestAMFNotifications: the callback rules of AmfNotification.
 func TestAMFNotifications(t *testing.T) {
-	h := start(t, setup{amfMode: modeSDCore, amfEnabled: true})
+	h := start(t, setup{amfMode: modeTossiCore, amfEnabled: true})
 	h.eventually("ACTIVE", func() bool { return h.state(store.KindAMFEventExposure) == store.StateActive })
 	s := h.sub(store.KindAMFEventExposure)
 	body := func(corr string, typ string) ([]byte, gen.AmfEventNotification) {
@@ -314,7 +314,7 @@ func TestAMFNotifications(t *testing.T) {
 // TestAMFRenewal: PATCH replace /options/expiry 10% of the lifetime (at least a minute)
 // before expiry; a 404 at renewal subscribes again with the same correlation ID.
 func TestAMFRenewal(t *testing.T) {
-	h := start(t, setup{amfMode: modeSDCore, amfEnabled: true, opts: func(o *Options) { o.AMF.RequestedExpiry = 10 * time.Minute }})
+	h := start(t, setup{amfMode: modeTossiCore, amfEnabled: true, opts: func(o *Options) { o.AMF.RequestedExpiry = 10 * time.Minute }})
 	h.eventually("ACTIVE", func() bool { return h.state(store.KindAMFEventExposure) == store.StateActive })
 	first := h.sub(store.KindAMFEventExposure)
 	// The loop wakes every minute (inventory check); the renewal is due 9 min after the
@@ -348,7 +348,7 @@ func TestAMFRenewal(t *testing.T) {
 
 // TestRetryBackoff: a 503 is retried after retry.initial (jitter off here).
 func TestRetryBackoff(t *testing.T) {
-	h := start(t, setup{amfMode: modeSDCore, amfEnabled: true, before: func(h *harness) { h.amf.fail(503) }})
+	h := start(t, setup{amfMode: modeTossiCore, amfEnabled: true, before: func(h *harness) { h.amf.fail(503) }})
 	h.eventually("RETRY_WAIT", func() bool { return h.state(store.KindAMFEventExposure) == store.StateRetryWait })
 	h.advance(10 * time.Second)
 	h.eventually("ACTIVE", func() bool { return h.state(store.KindAMFEventExposure) == store.StateActive })
@@ -357,11 +357,11 @@ func TestRetryBackoff(t *testing.T) {
 	}
 }
 
-// TestSMFNotImplemented: the SD-Core SMF's 501 makes the subscription UNSUPPORTED, tried
+// TestSMFNotImplemented: the TossiCore SMF's 501 makes the subscription UNSUPPORTED, tried
 // again after retry.unsupportedRetry only; the application/json ProblemDetails
 // is a counted deviation.
 func TestSMFNotImplemented(t *testing.T) {
-	h := start(t, setup{smfMode: modeSDCore, smfEnabled: true})
+	h := start(t, setup{smfMode: modeTossiCore, smfEnabled: true})
 	h.eventually("UNSUPPORTED", func() bool { return h.state(store.KindSMFEventExposure) == store.StateUnsupported })
 	s := h.sub(store.KindSMFEventExposure)
 	if !s.NextAttemptAt.Equal(t0.Add(30*time.Minute)) || !strings.Contains(s.LastError, "501") {
@@ -455,7 +455,7 @@ func TestProducerChanges(t *testing.T) {
 
 // TestShutdownUnsubscribe: at shutdown, the AMF's 200 {} and the SMF's 204 both delete.
 func TestShutdownUnsubscribe(t *testing.T) {
-	h := start(t, setup{amfMode: modeSDCore, smfMode: modeSpec, amfEnabled: true, smfEnabled: true})
+	h := start(t, setup{amfMode: modeTossiCore, smfMode: modeSpec, amfEnabled: true, smfEnabled: true})
 	h.eventually("both ACTIVE", func() bool {
 		return h.state(store.KindAMFEventExposure) == store.StateActive && h.state(store.KindSMFEventExposure) == store.StateActive
 	})
@@ -526,7 +526,7 @@ func TestRedirectFollowed(t *testing.T) {
 // loop (renewAt: at most half the lifetime before expiry).
 func TestShortGrantedLifetime(t *testing.T) {
 	grant := t0.Add(30 * time.Second)
-	h := start(t, setup{amfMode: modeSDCore, amfEnabled: true, before: func(h *harness) { h.amf.grant = &grant }})
+	h := start(t, setup{amfMode: modeTossiCore, amfEnabled: true, before: func(h *harness) { h.amf.grant = &grant }})
 	h.eventually("ACTIVE", func() bool { return h.state(store.KindAMFEventExposure) == store.StateActive })
 	h.advance(15 * time.Second)
 	h.eventually("one renewal", func() bool { return h.amf.count(http.MethodPatch, collAMF) == 1 })
@@ -539,7 +539,7 @@ func TestShortGrantedLifetime(t *testing.T) {
 // retried with back-off, not replaced at once in a loop.
 func TestPastExpiryRetried(t *testing.T) {
 	grant := t0.Add(-time.Second)
-	h := start(t, setup{amfMode: modeSDCore, amfEnabled: true, before: func(h *harness) { h.amf.grant = &grant }})
+	h := start(t, setup{amfMode: modeTossiCore, amfEnabled: true, before: func(h *harness) { h.amf.grant = &grant }})
 	h.eventually("RETRY_WAIT", func() bool { return h.state(store.KindAMFEventExposure) == store.StateRetryWait })
 	h.eventually("the unusable subscription deleted", func() bool { return h.amf.live() == 0 })
 	if got := h.amf.count(http.MethodPost, collAMF); got != 1 {
@@ -564,7 +564,7 @@ func TestShutdownUnsubscribeParallel(t *testing.T) {
 	hang := make(chan struct{})
 	t.Cleanup(func() { close(hang) })
 	h := start(t, setup{
-		amfMode: modeSDCore, smfMode: modeSpec, amfEnabled: true, smfEnabled: true,
+		amfMode: modeTossiCore, smfMode: modeSpec, amfEnabled: true, smfEnabled: true,
 		before: func(h *harness) { h.amf.hangDelete = hang },
 	})
 	h.eventually("both ACTIVE", func() bool {
@@ -586,7 +586,7 @@ func TestShutdownUnsubscribeParallel(t *testing.T) {
 // used from then on (TS 29.500 §6.5.3.3 steps 5 and 6).
 func TestRenewalMovedPermanently(t *testing.T) {
 	h := start(t, setup{
-		amfMode: modeSDCore, amfEnabled: true, opts: func(o *Options) { o.AMF.RequestedExpiry = 10 * time.Minute },
+		amfMode: modeTossiCore, amfEnabled: true, opts: func(o *Options) { o.AMF.RequestedExpiry = 10 * time.Minute },
 		before: func(h *harness) { h.amf.moveOnPatch = true },
 	})
 	h.eventually("ACTIVE", func() bool { return h.state(store.KindAMFEventExposure) == store.StateActive })
@@ -606,10 +606,10 @@ func TestRenewalMovedPermanently(t *testing.T) {
 }
 
 // TestRedirectedCreateBareID: after a redirect, a bare subscriptionId without Location (the
-// SD-Core AMF's answer) is resolved against the collection that answered, and a relative
+// TossiCore AMF's answer) is resolved against the collection that answered, and a relative
 // Location is followed.
 func TestRedirectedCreateBareID(t *testing.T) {
-	target := newFakeProducer(t, modeSDCore)
+	target := newFakeProducer(t, modeTossiCore)
 	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Location", target.URL()+r.URL.Path)
 		w.WriteHeader(http.StatusTemporaryRedirect)
@@ -642,7 +642,7 @@ func TestRedirectedCreateBareID(t *testing.T) {
 // TestReportLabelBounded: the event label of nwdaf_ee_reports_total is one of the subscribed
 // events or "other", whatever the producer sends.
 func TestReportLabelBounded(t *testing.T) {
-	h := start(t, setup{amfMode: modeSDCore, amfEnabled: true})
+	h := start(t, setup{amfMode: modeTossiCore, amfEnabled: true})
 	h.eventually("ACTIVE", func() bool { return h.state(store.KindAMFEventExposure) == store.StateActive })
 	s := h.sub(store.KindAMFEventExposure)
 	n := gen.AmfEventNotification{NotifyCorrelationId: &s.CorrID, ReportList: &[]gen.AmfEventReport{{
@@ -661,12 +661,12 @@ func TestReportLabelBounded(t *testing.T) {
 	}
 }
 
-// TestRenewalNotExtended: a producer that answers a renewal with the expiry it had (the SD-Core
+// TestRenewalNotExtended: a producer that answers a renewal with the expiry it had (the TossiCore
 // AMF v3.3.2 does) is not renewed in a loop; at expiry the old subscription is deleted before
 // the new one, so the producer is left holding one.
 func TestRenewalNotExtended(t *testing.T) {
 	h := start(t, setup{
-		amfMode: modeSDCore, amfEnabled: true, opts: func(o *Options) { o.AMF.RequestedExpiry = 10 * time.Minute },
+		amfMode: modeTossiCore, amfEnabled: true, opts: func(o *Options) { o.AMF.RequestedExpiry = 10 * time.Minute },
 		before: func(h *harness) { h.amf.staleRenewal = true },
 	})
 	h.eventually("ACTIVE", func() bool { return h.state(store.KindAMFEventExposure) == store.StateActive })
@@ -694,7 +694,7 @@ func TestRenewalNotExtended(t *testing.T) {
 // stored until it expires.
 func TestCreateTimeoutRotatesCorrID(t *testing.T) {
 	h := start(t, setup{
-		amfMode: modeSDCore, amfEnabled: true, opts: func(o *Options) { o.OperationTimeout = 300 * time.Millisecond },
+		amfMode: modeTossiCore, amfEnabled: true, opts: func(o *Options) { o.OperationTimeout = 300 * time.Millisecond },
 		before: func(h *harness) { h.amf.slowCreate = time.Second },
 	})
 	h.eventually("RETRY_WAIT", func() bool { return h.state(store.KindAMFEventExposure) == store.StateRetryWait })
@@ -725,7 +725,7 @@ func TestExpiredDeleteFailsRotatesCorrID(t *testing.T) {
 	hang := make(chan struct{})
 	t.Cleanup(func() { close(hang) })
 	h := start(t, setup{
-		amfMode: modeSDCore, amfEnabled: true, opts: func(o *Options) {
+		amfMode: modeTossiCore, amfEnabled: true, opts: func(o *Options) {
 			o.AMF.RequestedExpiry = 10 * time.Minute
 			o.OperationTimeout = time.Second
 		},

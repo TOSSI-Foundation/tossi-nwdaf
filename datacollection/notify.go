@@ -162,7 +162,7 @@ func (m *Manager) notification(ctx context.Context, kind store.Kind, corrID stri
 
 // storedSubscription looks a correlation ID up in the store, before the records of a previous
 // run have been recovered (Manager.recoverStored): a subscription the recovery may keep is not
-// unknown, and a 404 would make its producer end it (TS 29.518 §5.3.2.4.1; the SD-Core SMF's
+// unknown, and a 404 would make its producer end it (TS 29.518 §5.3.2.4.1; the TossiCore SMF's
 // notifier likewise). It returns the producer's NF instance ID, and an error when the store
 // cannot say (for instance before it is connected), which the caller answers 500.
 func (m *Manager) storedSubscription(ctx context.Context, kind store.Kind, corrID string) (string, bool, error) {

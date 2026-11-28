@@ -30,7 +30,7 @@ func withLoad(p map[string]any, load int, ts string) map[string]any {
 }
 
 func TestLoadObserverGetsProducerProfiles(t *testing.T) {
-	for _, mode := range []fakenrf.Mode{fakenrf.ThreeGPP, fakenrf.SDCore} {
+	for _, mode := range []fakenrf.Mode{fakenrf.ThreeGPP, fakenrf.TossiCore} {
 		t.Run(modeName[mode], func(t *testing.T) {
 			store := nrfload.New(time.Hour, nil, nil)
 			var seen []string
@@ -53,7 +53,7 @@ func TestLoadObserverGetsProducerProfiles(t *testing.T) {
 				t.Errorf("AMF load %+v", m)
 			}
 
-			// NF_PROFILE_CHANGED from a producer that reports load (3GPP NRF; the SD-Core NRF
+			// NF_PROFILE_CHANGED from a producer that reports load (3GPP NRF; the TossiCore NRF
 			// sends no notification for a heart-beat): read from the notification's profile.
 			if err := h.nrf.RegisterProducer(withLoad(fakenrf.ProducerProfile(amf2, amfType, "namf-evts", "10.0.0.3", 29518), 12, beat.Add(time.Second).Format(time.RFC3339))); err != nil {
 				t.Fatal(err)

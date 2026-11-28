@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
 # SPDX-License-Identifier: Apache-2.0
 #
-# The AMF configuration of an Aether SD-Core deployment (aether-5gc/amf), reduced to what the
+# The AMF configuration of an Aether TossiCore deployment (aether-5gc/amf), reduced to what the
 # compose suite exercises: plain http, no database store, no Kafka, no NRF cache, no telemetry.
 # webuiUri is unreachable, so the AMF receives no access and mobility configuration and does
 # not register in the NRF; its Namf_EventExposure service answers regardless.

@@ -95,7 +95,7 @@ func New(retention time.Duration, clk clock.Clock, rec Recorder) *Store {
 
 // ObserveDiscovery records one successful discovery of nfType: the status of every
 // instance it listed, and StatusMissing for every instance of that type listed within the
-// retention but not now (the SD-Core NRF drops an expired profile silently).
+// retention but not now (the TossiCore NRF drops an expired profile silently).
 // An instance not listed for longer than the retention gets no more samples and is then
 // pruned, so instances that are gone for good (new instance IDs after restarts) do not
 // accumulate.
@@ -165,7 +165,7 @@ func (s *Store) StatusSamples(nfInstanceID string) []StatusSample {
 
 // Observe records the load of one REGISTERED profile, if it has one. A profile without
 // loadTimeStamp is stored at the time it was read, flagged observation.QualityNoSourceTime;
-// the SD-Core NRF (rel-3.1.2) keeps the previous time when an NF sends load alone, so the
+// the TossiCore NRF (rel-3.1.2) keeps the previous time when an NF sends load alone, so the
 // time is the NF's, not the NRF's. The same load with the same time is stored once.
 func (s *Store) Observe(p gen.NrfDiscNFProfile) {
 	if s == nil || p.Load == nil || p.NfStatus != gen.NFStatusREGISTERED {

@@ -6,7 +6,7 @@
 package contract
 
 // Nupf_EventExposure (TS29564_Nupf_EventExposure.yaml) and the UPF's NRF profile: the NWDAF's
-// requests, and the bodies of the UPF fork (sdcore-dev/upf, pkg/nupf and pkg/nrf) as that fork's
+// requests, and the bodies of the UPF fork (tossi-upf, pkg/nupf and pkg/nrf) as that fork's
 // tests expect them byte for byte, against the pinned Rel-18 schemas.
 
 import (

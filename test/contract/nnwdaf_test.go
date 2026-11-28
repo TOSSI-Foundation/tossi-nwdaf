@@ -343,7 +343,7 @@ func yamlInput(t *testing.T, file, path, method, target, ct, body string) *opena
 		Route:      &routers.Route{Spec: doc, Path: path, PathItem: item, Method: method, Operation: item.GetOperation(method)},
 		Options: &openapi3filter.Options{
 			IncludeResponseStatus: true,
-			// SD-Core does not use OAuth2 on the SBI.
+			// TossiCore does not use OAuth2 on the SBI.
 			AuthenticationFunc: openapi3filter.NoopAuthenticationFunc,
 		},
 	}

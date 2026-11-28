@@ -46,8 +46,8 @@ func TestBinaryStopsOnSIGTERM(t *testing.T) {
 		t.Fatalf("go build: %v\n%s", err, out)
 	}
 
-	// The fake takes as long as the SD-Core NRF to deregister (1 s before deleting).
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore, DeregisterDelay: fakenrf.SDCoreDeregisterDelay})
+	// The fake takes as long as the TossiCore NRF to deregister (1 s before deleting).
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore, DeregisterDelay: fakenrf.TossiCoreDeregisterDelay})
 	sbiPort, metricsPort := freePort(t), freePort(t)
 	cfgPath := filepath.Join(dir, "nwdafcfg.yaml")
 	cfg := fmt.Sprintf(`

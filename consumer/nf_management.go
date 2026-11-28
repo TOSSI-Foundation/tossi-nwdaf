@@ -4,7 +4,7 @@
 //
 
 // Package consumer holds the NWDAF's clients of other NFs' services, named after the
-// SD-Core convention (omec-project/amf/consumer). This file covers Nnrf_NFManagement
+// TossiCore convention (the AMF's consumer package). This file covers Nnrf_NFManagement
 // (TS 29.510 §5.2.2): NFRegister, NFUpdate, NFDeregister and NFProfileRetrieval.
 package consumer
 
@@ -50,7 +50,7 @@ var ErrNotFound = errors.New("NF instance not found in the NRF")
 
 // BuildNFProfile returns the NWDAF's NF profile: nfType NWDAF, the served
 // Nnwdaf services in nfServiceList (nfServices is deprecated, TS 29.510), plmnList (so the
-// SD-Core NRF does not fall back to the webconsole), the advertised address as fqdn or
+// TossiCore NRF does not fall back to the webconsole), the advertised address as fqdn or
 // ipv4Addresses, and nwdafInfo with servingNfTypeList. eventIds / nwdafEvents are omitted
 // when no analytics engine is configured (both have minItems 1).
 func BuildNFProfile(c *factory.Configuration) gen.NFProfile {

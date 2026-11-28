@@ -310,7 +310,7 @@ func TestRedactURL(t *testing.T) {
 }
 
 // TestDefaultRegisterAddress: with no sbi.registerIPv4 the NWDAF advertises the DNS name
-// of Service "nwdaf" in namespace "aether-5gc" (the SD-Core OnRamp namespace).
+// of Service "nwdaf" in namespace "aether-5gc" (the TossiCore OnRamp namespace).
 func TestDefaultRegisterAddress(t *testing.T) {
 	content := strings.Replace(minimal, "    registerIPv4: nwdaf.aether-5gc.svc.cluster.local\n", "", 1)
 	if got := mustParse(t, content).Configuration.ResolvedRegisterAddr; got != "nwdaf.aether-5gc.svc.cluster.local" {
@@ -354,7 +354,7 @@ func TestMongoURLFile(t *testing.T) {
 }
 
 // Resource metrics are off by default, with defaults that read the
-// SD-Core chart's NF Deployments through the in-cluster API.
+// TossiCore chart's NF Deployments through the in-cluster API.
 func TestResourceMetricsDefaultsAndValidation(t *testing.T) {
 	rm := mustParse(t, minimal).Configuration.DataCollection.ResourceMetrics
 	if BoolValue(rm.Enabled) {

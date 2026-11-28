@@ -7,12 +7,12 @@
 
 // Package integration holds tests that use real network listeners on the loopback
 // interface, real TLS and, in one case, the compiled nwdaf binary. The tests built with the
-// integration tag alone need no external service (no NRF, MongoDB or SD-Core) and run with:
+// integration tag alone need no external service (no NRF, MongoDB or TossiCore) and run with:
 //
 //	make integration-test   (go test -tags integration ./test/integration/...)
 //
 // The tests that also need the mongo, realnrf or compose tag use a local mongod, the real
-// SD-Core NRF image or the compose stack; see their file comments, make realnrf-test and make
+// TossiCore NRF image or the compose stack; see their file comments, make realnrf-test and make
 // compose-test.
 package integration
 
@@ -50,7 +50,7 @@ const (
 )
 
 // testPKI is a throwaway CA and a leaf certificate for the NWDAF, laid out like the
-// SD-Core chart's (shared CA, leaf with the Service DNS names as SANs).
+// TossiCore chart's (shared CA, leaf with the Service DNS names as SANs).
 type testPKI struct {
 	pool          *x509.CertPool
 	certFile, key string
@@ -152,9 +152,9 @@ func startRuntime(t *testing.T, scheme string, pki *testPKI, routes func(*gin.Ro
 	}
 	cfg.Configuration.Sbi.Port = 0
 	cfg.Configuration.MetricsPort = 0
-	// By default every runtime registers with its own SD-Core-like fake NRF; tests that
+	// By default every runtime registers with its own TossiCore-like fake NRF; tests that
 	// need a particular NRF override NrfUri through mutate.
-	cfg.Configuration.NrfUri = fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore}).URL()
+	cfg.Configuration.NrfUri = fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore}).URL()
 	for _, m := range mutate {
 		m(cfg.Configuration)
 	}

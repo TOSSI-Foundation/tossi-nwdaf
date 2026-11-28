@@ -6,7 +6,7 @@
 package sliceload
 
 // Defect N1 (V1 readiness review): an SMF that restarts at the same API root, with a new NF
-// instance ID (the SD-Core SMF takes one at every start), has lost the slice subscriptions; the
+// instance ID (the TossiCore SMF takes one at every start), has lost the slice subscriptions; the
 // tracker must not keep its stale count until a renewal happens to get 404.
 
 import (

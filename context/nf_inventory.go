@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-// Package context holds the NWDAF's runtime state, as the SD-Core NFs do
-// (omec-project/amf/context). This file is the inventory of producer NF instances: the
+// Package context holds the NWDAF's runtime state, as the TossiCore NFs do
+// (the AMF's context package). This file is the inventory of producer NF instances: the
 // AMF and SMF instances whose Event Exposure the NWDAF consumes.
 package context
 
@@ -24,7 +24,7 @@ const (
 )
 
 // MissedReconcilesForGone is how many consecutive reconciliations a producer may be absent
-// from discovery before it is GONE. It covers the SD-Core NRF, which sends no notification
+// from discovery before it is GONE. It covers the TossiCore NRF, which sends no notification
 // when a profile expires.
 const MissedReconcilesForGone = 2
 

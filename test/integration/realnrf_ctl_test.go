@@ -18,7 +18,7 @@ import (
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/ctl"
 )
 
-// TestRealNRFNwdafctl: nwdafctl discovers the running NWDAF through the real SD-Core NRF
+// TestRealNRFNwdafctl: nwdafctl discovers the running NWDAF through the real TossiCore NRF
 // (target NWDAF, requester AMF), and its
 // Nnwdaf requests reach that NWDAF, whose ProblemDetails it prints.
 func TestRealNRFNwdafctl(t *testing.T) {

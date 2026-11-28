@@ -15,8 +15,8 @@ func TestParseQuantity(t *testing.T) {
 		in   string
 		want float64
 	}{
-		{"31506418n", 0.031506418}, // an SD-Core AMF's CPU
-		{"26592Ki", 26592 * 1024},  // an SD-Core AMF's memory
+		{"31506418n", 0.031506418}, // an TossiCore AMF's CPU
+		{"26592Ki", 26592 * 1024},  // an TossiCore AMF's memory
 		{"0", 0},
 		{"1", 1},
 		{"250m", 0.25},

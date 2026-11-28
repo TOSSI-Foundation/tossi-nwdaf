@@ -3,15 +3,15 @@ SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
 SPDX-License-Identifier: Apache-2.0
 -->
 
-# SD-Core NWDAF
+# TossiCore NWDAF
 
 A 3GPP Release 18 Network Data Analytics Function (NWDAF) for
-[SD-Core](https://github.com/omec-project) and Aether, written in Go.
+[TossiCore](https://github.com/TOSSI-Foundation/TOSSI-CORE), written in Go.
 
-The NWDAF collects data from the SD-Core control plane, computes network analytics and serves
+The NWDAF collects data from the TossiCore control plane, computes network analytics and serves
 them to other network functions over the standard Nnwdaf service APIs. It is built and deployed
-like the other SD-Core network functions: one binary (`nwdaf -cfg <file>`), one container image,
-and a deployment through the SD-Core Helm chart.
+like the other TossiCore network functions: one binary (`nwdaf -cfg <file>`), one container image,
+and a deployment through the TossiCore Helm chart.
 
 This version (0.1.0-dev, not yet released) provides **statistics** for three analytics: the load
 of the AMF, SMF, AUSF, UDM, UDR, PCF, NSSF and UPF instances (`NF_LOAD`) and the load of network
@@ -19,8 +19,7 @@ slices (`SLICE_LOAD_LEVEL`, and `NSI_LOAD_LEVEL` for slices named by S-NSSAI). I
 per-slice figures as Prometheus metrics: registered UEs, and the user-plane volume, packets,
 throughput and sessions the UPFs report.
 
-To add it to an SD-Core deployment, see [`deploy/sdcore/README.md`](deploy/sdcore/README.md):
-build the patched NF images, patch the chart, add one values file.
+TOSSI-DEPLOY installs it with TossiCore (`./tossi install`, the core's NWDAF setting).
 
 ## What is implemented
 
@@ -31,11 +30,10 @@ build the patched NF images, patch the chart, add one values file.
 | **Data collection** | Namf_EventExposure (registration and connectivity state, UEs per slice), Nsmf_EventExposure (PDU session establishment and release) and Nupf_EventExposure (user-plane usage per PDU session) subscriptions, with renewal, recreation and restart recovery; notifications are validated and counted in memory, not stored. |
 | **NRF integration** | Registration and heartbeat with an NWDAF profile that advertises the served analytics (`nwdafInfo`); periodic discovery of the AMF, SMF and UPF instances and of the NF types followed for load only (AUSF, UDM, UDR, PCF and NSSF), with their status and their reported load. |
 | **Storage** | MongoDB (replica set, authentication) or an in-memory store. A dedicated MongoDB deployment that initialises itself and keeps its data on a persistent volume is provided. |
-| **Operations** | `/healthz`, `/readyz` and Prometheus `/metrics` (aggregate counters only); `nwdafctl`, a command-line consumer of the Nnwdaf APIs; patches that add the NWDAF to the SD-Core Helm chart and Aether OnRamp. |
+| **Operations** | `/healthz`, `/readyz` and Prometheus `/metrics` (aggregate counters only); `nwdafctl`, a command-line consumer of the Nnwdaf APIs. |
 
-The NWDAF needs NF changes that the released SD-Core images do not have. They are kept as
-patch series in `deploy/sdcore/nf-patches`, against SD-Core AMF v3.3.2, SMF v4.3.3, AUSF,
-UDM, UDR and NSSF v3.1.2, PCF v3.2.2 and UPF v2.6.3, and are off by default. The AMF notifies
+The NWDAF uses NF features that the TossiCore NFs carry (AMF v3.3.2, SMF v4.3.3, AUSF,
+UDM, UDR and NSSF v3.1.2, PCF v3.2.2 and UPF v2.6.3), off by default. The AMF notifies
 registration and connectivity state changes and UEs per slice; the SMF implements
 Nsmf_EventExposure for PDU session events; all seven control-plane NFs report their load to the
 NRF in their heartbeat (`enableNfLoadReport`, `nfLoadCpus`); the UPF's pfcp agent registers at
@@ -43,9 +41,9 @@ the NRF with its load and serves Nupf_EventExposure. The NRF is used unmodified.
 
 ## Architecture
 
-![SD-Core NWDAF architecture](assets/architecture.png)
+![TossiCore NWDAF architecture](assets/architecture.png)
 
-*The NWDAF, the SD-Core network functions it uses, and the flows between them. Source:
+*The NWDAF, the TossiCore network functions it uses, and the flows between them. Source:
 [`assets/architecture.svg`](assets/architecture.svg).*
 
 | Component | Role |
@@ -85,18 +83,15 @@ make help              # every target
 ```
 
 `make mongo-test` needs a local `mongod`. `make realnrf-test` and `make compose-test` run the
-real SD-Core NRF image (and, for the compose suite, the modified AMF and SMF images) in local
+real TossiCore NRF image (and, for the compose suite, the modified AMF and SMF images) in local
 containers on loopback, and need Docker with those images already loaded. Some tests check
 timing bounds and can fail on a heavily loaded host; re-run a failing timing test on its own
 before treating it as a defect.
 
 ## Deployment
 
-The NWDAF runs in an SD-Core 5.x control plane on Kubernetes, with the patched NFs.
-[`deploy/sdcore/README.md`](deploy/sdcore/README.md) gives the steps for the sd-core 5.0.0
-chart (the one Aether OnRamp installs). The details are in `deploy/helm/README.md` (chart
-patches), `deploy/mongodb-nwdaf/README.md` (the NWDAF's own MongoDB) and
-`deploy/onramp/README.md` (OnRamp). `config/nwdafcfg.yaml` is a commented sample configuration
+The NWDAF runs in the TossiCore control plane on Kubernetes; TOSSI-DEPLOY's core chart
+carries it. `deploy/mongodb-nwdaf/README.md` describes the NWDAF's own MongoDB. `config/nwdafcfg.yaml` is a commented sample configuration
 for local development.
 
 ## Current limitations
@@ -119,7 +114,7 @@ for local development.
 - **Slice load** is the mean of periodic samples over the requested period, capped at 100. It
   counts only the sessions the SMF reports: sessions an SMF restores after a restart, and events
   it drops, are not counted. An SMF restart is detected from its new NF instance ID in discovery
-  (the SD-Core SMF takes one at every start), and the slice subscriptions there start again; an
+  (the TossiCore SMF takes one at every start), and the slice subscriptions there start again; an
   SMF that kept a fixed instance ID would be noticed only when the renewal is refused.
 - **Restarts.** Threshold state is kept in memory, so a crossing that still holds is notified
   again after an NWDAF restart. Stored analytics subscriptions are served again only once they

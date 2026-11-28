@@ -8,7 +8,7 @@ package contract
 // NF_LOAD: the answers of GET /analytics and of the subscription operations with the NF_LOAD
 // engine registered, and the notification it sends, validated against the original TS 29.520
 // Rel-18 YAML. The engine reads the NRF load store fed with discovery results shaped like the
-// SD-Core NRF's (no live data, no SUPI).
+// TossiCore NRF's (no live data, no SUPI).
 
 import (
 	"context"

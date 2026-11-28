@@ -31,19 +31,19 @@
   <rect width="1920" height="1310" fill="#ffffff"/>
 
   <!-- Title -->
-  <text x="40" y="62" class="t1">SD-Core NWDAF</text>
-  <text x="40" y="94" class="t2">A 3GPP Rel-18 NWDAF for SD-Core: NF_LOAD for seven NF types, SLICE_LOAD_LEVEL and NSI_LOAD_LEVEL statistics over Nnwdaf_AnalyticsInfo and Nnwdaf_EventsSubscription</text>
+  <text x="40" y="62" class="t1">TossiCore NWDAF</text>
+  <text x="40" y="94" class="t2">A 3GPP Rel-18 NWDAF for TossiCore: NF_LOAD for seven NF types, SLICE_LOAD_LEVEL and NSI_LOAD_LEVEL statistics over Nnwdaf_AnalyticsInfo and Nnwdaf_EventsSubscription</text>
 
-  <!-- ============ SD-Core control plane ============ -->
+  <!-- ============ TossiCore control plane ============ -->
   <rect x="40" y="120" width="690" height="920" fill="#eef3f8" stroke="#1f4e79" stroke-width="2"/>
   <rect x="40" y="120" width="690" height="48" fill="#1f4e79"/>
-  <text x="58" y="153" class="ph">SD-CORE CONTROL PLANE</text>
+  <text x="58" y="153" class="ph">TOSSICORE CONTROL PLANE</text>
 
   <!-- AMF -->
   <rect x="64" y="188" width="642" height="172" fill="#ffffff" stroke="#c2701b" stroke-width="2.5"/>
   <text x="84" y="220" class="bh">AMF</text>
   <rect x="140" y="203" width="92" height="22" rx="3" fill="#c2701b"/><text x="186" y="219" class="tag" text-anchor="middle">MODIFIED</text>
-  <text x="246" y="219" class="bm">omec-project/amf v3.3.2 + changes</text>
+  <text x="246" y="219" class="bm">tossi-amf v3.3.2</text>
   <text x="84" y="250" class="bt">Namf_EventExposure: REGISTRATION_STATE_REPORT and</text>
   <text x="84" y="272" class="bt">CONNECTIVITY_STATE_REPORT notified on change (other events:</text>
   <text x="84" y="294" class="bt">immediate report only); UUID subscription IDs, never reused;</text>
@@ -54,7 +54,7 @@
   <rect x="64" y="380" width="642" height="150" fill="#ffffff" stroke="#c2701b" stroke-width="2.5"/>
   <text x="84" y="412" class="bh">SMF</text>
   <rect x="140" y="395" width="92" height="22" rx="3" fill="#c2701b"/><text x="186" y="411" class="tag" text-anchor="middle">MODIFIED</text>
-  <text x="246" y="411" class="bm">omec-project/smf v4.3.3 + changes</text>
+  <text x="246" y="411" class="bm">tossi-smf v4.3.3</text>
   <text x="84" y="442" class="bt">Nsmf_EventExposure (was 501): PDU_SES_EST and PDU_SES_REL,</text>
   <text x="84" y="464" class="bt">any-UE and S-NSSAI-filtered subscriptions, immediate report;</text>
   <text x="84" y="486" class="bt">subscribe · GET · PUT renew · delete</text>
@@ -64,7 +64,7 @@
   <rect x="64" y="550" width="642" height="154" fill="#ffffff" stroke="#c2701b" stroke-width="2.5"/>
   <text x="84" y="582" class="bh">AUSF · UDM · UDR · PCF · NSSF</text>
   <rect x="460" y="565" width="92" height="22" rx="3" fill="#c2701b"/><text x="506" y="581" class="tag" text-anchor="middle">MODIFIED</text>
-  <text x="84" y="608" class="bm">omec-project v3.1.2 (PCF v3.2.2) + changes</text>
+  <text x="84" y="608" class="bm">tossi-nrf, -ausf, -udm, -udr, -nssf v3.1 (PCF v3.2.2)</text>
   <text x="84" y="636" class="bt">NF load in the NRF heartbeat (enableNfLoadReport, opt-in):</text>
   <text x="84" y="658" class="bt">process CPU since the last heartbeat, as a share of nfLoadCpus,</text>
   <text x="84" y="680" class="bt">else of the CPU limit. Followed for status and load only</text>
@@ -100,7 +100,7 @@
   <!-- ============ NWDAF ============ -->
   <rect x="1000" y="120" width="880" height="920" fill="#f8eef3" stroke="#8e2a5d" stroke-width="2"/>
   <rect x="1000" y="120" width="880" height="48" fill="#8e2a5d"/>
-  <text x="1018" y="153" class="ph">SD-CORE NWDAF</text>
+  <text x="1018" y="153" class="ph">TOSSICORE NWDAF</text>
   <rect x="1290" y="133" width="58" height="22" rx="3" fill="#1d7a4c"/><text x="1319" y="149" class="tag" text-anchor="middle">NEW</text>
   <text x="1862" y="153" class="ph" text-anchor="end">nwdaf -cfg · SBI :29520</text>
 
@@ -187,7 +187,7 @@
   <path d="M 1656 630 L 1656 650" stroke="#8e2a5d" stroke-width="2.5" fill="none" marker-end="url(#arrM)"/>
   <path d="M 1420 940 L 1452 940" stroke="#8e2a5d" stroke-width="2.5" fill="none" marker-start="url(#arrM)" marker-end="url(#arrM)"/>
 
-  <!-- ============ cross flows: SD-Core <-> NWDAF ============ -->
+  <!-- ============ cross flows: TossiCore <-> NWDAF ============ -->
   <!-- AMF -->
   <path d="M 706 260 L 1020 300" stroke="#2b2b2b" stroke-width="2" fill="none" marker-start="url(#arr)" marker-end="url(#arr)"/>
   <text x="752" y="226" class="lbl">Namf_EventExposure</text>
@@ -230,13 +230,13 @@
   <!-- Deployment note -->
   <rect x="40" y="1064" width="690" height="130" fill="#ffffff" stroke="#7d8896" stroke-width="2"/>
   <text x="58" y="1096" class="bh">Deployment</text>
-  <text x="58" y="1122" class="bt">NWDAF: patches to the SD-Core Helm chart (5g-control-plane) and Aether</text>
+  <text x="58" y="1122" class="bt">NWDAF: patches to the TossiCore Helm chart (5g-control-plane) and Aether</text>
   <text x="58" y="1142" class="bt">OnRamp; optional per-NF images (config.&lt;nf&gt;.image) and overlays that turn</text>
   <text x="58" y="1162" class="bt">on NF load reporting. Store: the Bitnami MongoDB chart with the values</text>
   <text x="58" y="1180" class="bt">and self-init script in deploy/mongodb-nwdaf.</text>
 
   <!-- Footer -->
   <rect x="40" y="1216" width="1840" height="76" fill="#14213d"/>
-  <text x="58" y="1246" class="ft"><tspan font-weight="bold">Legend</tspan>   orange = modified SD-Core NF · grey = unmodified · green NEW = this project · dashed = optional · orange line at left = NF load in the NRF heartbeat · arrows = SBI (HTTP/2) unless labelled otherwise</text>
+  <text x="58" y="1246" class="ft"><tspan font-weight="bold">Legend</tspan>   orange = modified TossiCore NF · grey = unmodified · green NEW = this project · dashed = optional · orange line at left = NF load in the NRF heartbeat · arrows = SBI (HTTP/2) unless labelled otherwise</text>
   <text x="58" y="1274" class="ft"><tspan font-weight="bold">Interfaces</tspan>   Namf_EventExposure · Nsmf_EventExposure · Nnrf_NFManagement · Nnrf_NFDiscovery · Nnwdaf_AnalyticsInfo · Nnwdaf_EventsSubscription · metrics.k8s.io</text>
 </svg>

@@ -250,7 +250,7 @@ func TestDuplicateRegistration(t *testing.T) {
 }
 
 func TestNwdafInfoPatchedWhenNRFDropsIt(t *testing.T) {
-	nrf := newStub() // stored profile lacks nwdafInfo, like the SD-Core NRF
+	nrf := newStub() // stored profile lacks nwdafInfo, like the TossiCore NRF
 	h := start(t, nrf, true)
 	h.idle()
 	h.expectOps("register", "update/nwdafInfo")

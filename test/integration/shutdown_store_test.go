@@ -38,7 +38,7 @@ func (c *closeRecorder) Close(ctx context.Context) error {
 // after the NWDAF has deregistered from the NRF (the fake waits 1 s before answering the
 // DELETE), and calls fail with ErrUnavailable afterwards.
 func TestShutdownClosesStoreAfterDeregistration(t *testing.T) {
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore, DeregisterDelay: fakenrf.SDCoreDeregisterDelay})
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore, DeregisterDelay: fakenrf.TossiCoreDeregisterDelay})
 	rt := startRuntime(t, "http", nil, nil, useNRF(nrf)) // in-memory store (configYAML)
 	waitReady(t, rt)
 	rec := &closeRecorder{Store: rt.Store, nrf: nrf}
@@ -57,7 +57,7 @@ func TestShutdownClosesStoreAfterDeregistration(t *testing.T) {
 	if !rec.deregisteredYet.Load() {
 		t.Error("the store closed before the NRF had the NFDeregister request")
 	}
-	if time.Since(start) < fakenrf.SDCoreDeregisterDelay {
+	if time.Since(start) < fakenrf.TossiCoreDeregisterDelay {
 		t.Error("shutdown returned before the NRF answered the deregistration")
 	}
 	if _, err := rec.Subscriptions().Get(context.Background(), "x"); !errors.Is(err, store.ErrUnavailable) {

@@ -36,8 +36,8 @@ const uri = "http://nrf:29510/nnrf-nfm/v1/nf-instances/8f2b9c1e-7d3a-4e5f-9a0b-1
 
 func TestNFStatusNotifyAccepts(t *testing.T) {
 	for name, body := range map[string]string{
-		// What the SD-Core NRF v3.1.2 sends: no nfProfile, and completeNfProfile as an explicit null.
-		"SD-Core, no profile": `{"event":"NF_REGISTERED","nfInstanceUri":"` + uri + `","completeNfProfile":null}`,
+		// What the TossiCore NRF v3.1.2 sends: no nfProfile, and completeNfProfile as an explicit null.
+		"TossiCore, no profile": `{"event":"NF_REGISTERED","nfInstanceUri":"` + uri + `","completeNfProfile":null}`,
 		"3GPP, with profile": `{"event":"NF_PROFILE_CHANGED","nfInstanceUri":"` + uri +
 			`","nfProfile":{"nfInstanceId":"8f2b9c1e-7d3a-4e5f-9a0b-1c2d3e4f5a6b","nfType":"AMF","nfStatus":"REGISTERED"}}`,
 		"deregistered": `{"event":"NF_DEREGISTERED","nfInstanceUri":"` + uri + `"}`,

@@ -61,7 +61,7 @@ func h2cServer(t *testing.T, h http.Handler) *httptest.Server {
 // subscriptions before the NRF status subscriptions, when they are enabled, and both before
 // it deregisters. In the default mode (nrf.statusSubscriptions false) no status subscription
 // is created or deleted. The AMF is a minimal stand-in answering as TS 29.518 says; it is not
-// the SD-Core AMF.
+// the TossiCore AMF.
 func TestShutdownOrderEventExposure(t *testing.T) {
 	for _, status := range []bool{false, true} {
 		name := "discovery only"
@@ -99,7 +99,7 @@ func TestShutdownOrderEventExposure(t *testing.T) {
 				}
 			}))
 
-			nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore})
+			nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore})
 			target, err := url.Parse(nrf.URL())
 			if err != nil {
 				t.Fatal(err)

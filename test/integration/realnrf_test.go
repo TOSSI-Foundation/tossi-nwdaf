@@ -7,8 +7,8 @@
 
 package integration
 
-// NF status following against the real SD-Core NRF, not a fake: the image
-// ghcr.io/omec-project/5gc-nrf:rel-3.1.2 run on loopback with its own throw-away MongoDB
+// NF status following against the real TossiCore NRF, not a fake: the image
+// docker.io/adityagairola23/nrf:3.1.3-fe7e619-tossi run on loopback with its own throw-away MongoDB
 // (scripts/realnrf.sh, `make realnrf-test`). NWDAF_REAL_NRF is the NRF's apiRoot and
 // NWDAF_REAL_NRF_MONGO its MongoDB, read only to check what the NRF stored. Every test
 // leaves the NRF as it found it: no producer profile and no subscription remain.
@@ -210,7 +210,7 @@ func rootOf(rt *service.Runtime, nfType, id string) string {
 }
 
 // TestRealNRFSubscriptionCondition: the real NRF refuses an NfTypeCond
-// and accepts the NWDAF's ServiceNameCond, with the SD-Core response deviations.
+// and accepts the NWDAF's ServiceNameCond, with the TossiCore response deviations.
 func TestRealNRFSubscriptionCondition(t *testing.T) {
 	n := useCleanRealNRF(t)
 	status, body := n.do(t, http.MethodPost, "/nnrf-nfm/v1/subscriptions", map[string]any{

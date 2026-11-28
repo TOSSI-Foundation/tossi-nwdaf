@@ -5,16 +5,16 @@
 
 // Package nfstatus keeps the inventory of producer NF instances current:
 //   - discovery reconciliation every reconcileInterval (TS 29.510 §5.3.2.2), which also
-//     catches producers that expire silently (the SD-Core NRF sends no notification then);
+//     catches producers that expire silently (the TossiCore NRF sends no notification then);
 //   - NFStatusNotify handling (TS 29.510 §5.2.2.6), with NFProfileRetrieval when the
-//     notification carries no profile (the SD-Core NRF never sends one);
+//     notification carries no profile (the TossiCore NRF never sends one);
 //   - only when Options.StatusSubscriptions is set (nrf.statusSubscriptions, default
 //     false): one NRF status subscription per producer NF type (NFStatusSubscribe,
 //     TS 29.510 §5.2.2.5), retried until it succeeds and renewed before its validityTime,
 //     and deleted at shutdown.
 //
 // With status subscriptions disabled the manager never sends NFStatusSubscribe or
-// NFStatusUnsubscribe. The SD-Core NRF v3.1.2 never expires a status subscription and
+// NFStatusUnsubscribe. The TossiCore NRF v3.1.2 never expires a status subscription and
 // fails the NFRegister of every matching NF while the subscription's callback is
 // unreachable, so a subscription left behind by an NWDAF that died blocks AMF and SMF
 // registration.
@@ -103,7 +103,7 @@ type Manager struct {
 	mu   sync.Mutex
 	subs map[gen.NFType]*consumer.StatusSubscription
 	// stale holds replaced subscriptions whose NFStatusUnsubscribe failed. They are deleted
-	// again until the NRF confirms, never left to expire: the SD-Core NRF ignores
+	// again until the NRF confirms, never left to expire: the TossiCore NRF ignores
 	// validityTime.
 	stale []*consumer.StatusSubscription
 	done  chan struct{}
@@ -134,8 +134,8 @@ func New(opts Options) *Manager {
 
 // Notify queues an NFStatusNotify for the loop and returns at once; false means the queue
 // was full and the notification was dropped (reconciliation repairs the inventory). The
-// callback must not wait: in SD-Core a failed notification fails the registering NF's
-// NFRegister (omec-project/nrf v3.1.2 producer/nf_management.go:665, :679).
+// callback must not wait: in TossiCore a failed notification fails the registering NF's
+// NFRegister (the NRF's producer/nf_management.go).
 func (m *Manager) Notify(n gen.NotificationData) bool {
 	select {
 	case m.queue <- n:
@@ -304,7 +304,7 @@ func (m *Manager) reconcile(ctx context.Context) {
 		m.reconcileType(ctx, t, service, service)
 	}
 	// The NF types followed for status and load only are discovered without a service
-	// filter; their API root, from one service every SD-Core release of the NF registers,
+	// filter; their API root, from one service every TossiCore release of the NF registers,
 	// only maps their pods to the instance (resource metrics). A type without such a service
 	// (the UPF, which offers no SBI service) is discovered and observed all the same, and
 	// stays out of the inventory.

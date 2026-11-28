@@ -21,7 +21,7 @@ import (
 )
 
 // The tests in this file run the whole NWDAF runtime against the in-process FAKE NRF
-// (test/fakenrf). They do not show interoperability with a running SD-Core NRF.
+// (test/fakenrf). They do not show interoperability with a running TossiCore NRF.
 
 func readyz(t *testing.T, rt *service.Runtime) (int, string) {
 	t.Helper()
@@ -50,7 +50,7 @@ func useNRF(nrf *fakenrf.NRF) func(*factory.Configuration) {
 }
 
 func TestRuntimeStartsWithUnavailableNRF(t *testing.T) {
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore})
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore})
 	nrf.SetDown(true)
 	rt := startRuntime(t, "http", nil, nil, useNRF(nrf))
 
@@ -65,7 +65,7 @@ func TestRuntimeStartsWithUnavailableNRF(t *testing.T) {
 	nrf.SetDown(false)
 	waitReady(t, rt)
 	id := registeredID(t, nrf)
-	// Readiness follows the registration (PUT). The SD-Core-like NRF drops nwdafInfo at
+	// Readiness follows the registration (PUT). The TossiCore-like NRF drops nwdafInfo at
 	// registration, and the NWDAF adds it with a separate PATCH right after, so the
 	// stored profile can still lack it when /readyz first answers 200. Wait for the PATCH
 	// to arrive rather than reading the profile at once.
@@ -95,7 +95,7 @@ func registeredID(t *testing.T, nrf *fakenrf.NRF) string {
 }
 
 func TestRuntimeRegistersOverTLSWithConfiguredCA(t *testing.T) {
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore, TLS: true})
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore, TLS: true})
 	caFile := nrf.CAFile(t)
 	rt := startRuntime(t, "http", nil, nil, useNRF(nrf), func(c *factory.Configuration) { c.SbiClient.CaFile = caFile })
 	waitReady(t, rt)
@@ -104,11 +104,11 @@ func TestRuntimeRegistersOverTLSWithConfiguredCA(t *testing.T) {
 	}
 }
 
-// TestShutdownDeregisters runs against a fake that takes as long as the SD-Core NRF to
+// TestShutdownDeregisters runs against a fake that takes as long as the TossiCore NRF to
 // deregister (it waits 1 s before deleting): readiness is already 503 while the DELETE is
 // in flight, the shutdown waits for the NRF's answer, and the profile is gone afterwards.
 func TestShutdownDeregisters(t *testing.T) {
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore, DeregisterDelay: fakenrf.SDCoreDeregisterDelay})
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore, DeregisterDelay: fakenrf.TossiCoreDeregisterDelay})
 	rt := startRuntime(t, "http", nil, nil, useNRF(nrf))
 	waitReady(t, rt)
 
@@ -125,7 +125,7 @@ func TestShutdownDeregisters(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if took := time.Since(begin); took < fakenrf.SDCoreDeregisterDelay {
+	if took := time.Since(begin); took < fakenrf.TossiCoreDeregisterDelay {
 		t.Errorf("Shutdown returned after %s, before the NRF answered the DELETE", took)
 	}
 	if nrf.Count(http.MethodDelete) != 1 {
@@ -143,7 +143,7 @@ func TestShutdownDeregisters(t *testing.T) {
 // TestShutdownWithNRFDown: the NRF is unreachable when the NWDAF stops; deregistration
 // fails, is reported, and does not hold up the rest of the shutdown.
 func TestShutdownWithNRFDown(t *testing.T) {
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore})
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore})
 	rt := startRuntime(t, "http", nil, pingRoute, useNRF(nrf))
 	waitReady(t, rt)
 	nrf.SetDown(true)

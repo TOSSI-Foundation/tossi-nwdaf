@@ -6,10 +6,10 @@
 // Package client is the NWDAF's outbound SBI HTTP client.
 //
 //   - https:// peers: TLS 1.2 or newer, h2 negotiated by ALPN with HTTP/1.1 fallback.
-//     Certificates are verified against the system trust store (in the SD-Core chart it
+//     Certificates are verified against the system trust store (in the TossiCore chart it
 //     contains the shared 5g-control-plane CA, mounted through SSL_CERT_FILE) plus an
 //     optional extra CA file (sbiClient.caFile).
-//   - http:// peers: h2c with prior knowledge when enabled (the SD-Core servers accept it,
+//   - http:// peers: h2c with prior knowledge when enabled (the TossiCore servers accept it,
 //     util/http2_util), otherwise HTTP/1.1.
 //
 // Responses are returned whatever their status; callers classify them with

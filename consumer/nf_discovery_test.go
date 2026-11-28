@@ -40,7 +40,7 @@ func TestServiceAPIRootIsStable(t *testing.T) {
 	}
 }
 
-// TestServiceAPIRootApiPrefix: the SD-Core NRF v3.1.2 returns AMF and SMF profiles
+// TestServiceAPIRootApiPrefix: the TossiCore NRF v3.1.2 returns AMF and SMF profiles
 // whose apiPrefix is the whole apiRoot; the SMF profile has no FQDN, endpoint or port besides
 // it. Such an apiPrefix is used only when it is a usable http(s) apiRoot of the service's scheme;
 // otherwise it is an error, never a path. A path-style apiPrefix (TS 29.510) is still appended to
@@ -68,8 +68,8 @@ func TestServiceAPIRootApiPrefix(t *testing.T) {
 		want                  string // "" = an error
 		devs                  []interop.Deviation
 	}{
-		{"SD-Core SMF", smfLive, "https://smf:29502", gen.ServiceNameNsmfEventExposure, "https://smf:29502", absolute},
-		{"SD-Core AMF", amfLive, "https://amf:29518/", gen.ServiceNameNamfEvts, "https://amf:29518", absolute},
+		{"TossiCore SMF", smfLive, "https://smf:29502", gen.ServiceNameNsmfEventExposure, "https://smf:29502", absolute},
+		{"TossiCore AMF", amfLive, "https://amf:29518/", gen.ServiceNameNamfEvts, "https://amf:29518", absolute},
 		{"absolute with a path", amfLive, "https://amf:29518/core//", gen.ServiceNameNamfEvts, "https://amf:29518/core", absolute},
 		{"absolute, no service scheme", noScheme, "http://smf:29502", gen.ServiceNameNsmfEventExposure, "http://smf:29502", absolute},
 		{"absolute, other host", amfLive, "https://amf-1.example.org:29518", gen.ServiceNameNamfEvts, "https://amf-1.example.org:29518", mismatch},
@@ -118,7 +118,7 @@ func TestServiceAPIRootApiPrefix(t *testing.T) {
 	}
 }
 
-// TestServiceEndpointPrefersNfServiceList: the SD-Core NRF v3.1.2 returns both nfServiceList and
+// TestServiceEndpointPrefersNfServiceList: the TossiCore NRF v3.1.2 returns both nfServiceList and
 // nfServices; the entry of nfServiceList is used.
 func TestServiceEndpointPrefersNfServiceList(t *testing.T) {
 	var p gen.NrfDiscNFProfile

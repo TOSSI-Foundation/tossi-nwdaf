@@ -110,7 +110,7 @@ type tracker struct {
 	slice   int
 	apiRoot string
 	// nfIDs are the SMF instance IDs listed at apiRoot at the last pass. An ID new at the address
-	// means the SMF there restarted (the SD-Core SMF takes a new ID at every start) and has lost
+	// means the SMF there restarted (the TossiCore SMF takes a new ID at every start) and has lost
 	// the subscription.
 	nfIDs map[string]bool
 	// shared is set when the subscription was created while more than one instance ID was listed

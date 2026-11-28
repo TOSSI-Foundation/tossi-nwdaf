@@ -33,7 +33,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// loadOnly is one producer of a load-only NF type, as SD-Core registers it: its Service name
+// loadOnly is one producer of a load-only NF type, as TossiCore registers it: its Service name
 // as the host of its primary service.
 type loadOnly struct {
 	id, nfType, service, host string
@@ -69,7 +69,7 @@ func upfProfile(load int, beat string) map[string]any {
 }
 
 func TestLoadOnlyNfTypes(t *testing.T) {
-	for _, mode := range []fakenrf.Mode{fakenrf.ThreeGPP, fakenrf.SDCore} {
+	for _, mode := range []fakenrf.Mode{fakenrf.ThreeGPP, fakenrf.TossiCore} {
 		t.Run(modeName[mode], func(t *testing.T) {
 			nrf := fakenrf.New(t, fakenrf.Options{Mode: mode})
 			nrf.Store(fakenrf.ProducerProfile(amf1, "AMF", "namf-evts", "10.0.0.1", 29518))

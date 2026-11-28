@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-// Package service wires the NWDAF together, following the SD-Core pattern
-// (omec-project/amf/service): Initialize loads the configuration and log levels,
+// Package service wires the NWDAF together, following the TossiCore pattern
+// (tossi-amf/service): Initialize loads the configuration and log levels,
 // Run serves the network function until it is told to stop.
 package service
 

@@ -10,7 +10,7 @@
         "labels": {
           "app": "amf",
           "pod-template-hash": "689f789887",
-          "release": "sd-core"
+          "release": "tossi-core"
         }
       },
       "timestamp": "2026-10-24T08:18:11Z",
@@ -31,7 +31,7 @@
         "namespace": "aether-5gc",
         "labels": {
           "app.kubernetes.io/component": "controller-eligible",
-          "app.kubernetes.io/instance": "sd-core",
+          "app.kubernetes.io/instance": "tossi-core",
           "app.kubernetes.io/managed-by": "Helm",
           "app.kubernetes.io/name": "kafka",
           "app.kubernetes.io/part-of": "kafka",
@@ -61,7 +61,7 @@
         "labels": {
           "app": "nrf",
           "pod-template-hash": "554974b6bf",
-          "release": "sd-core"
+          "release": "tossi-core"
         }
       },
       "timestamp": "2026-10-24T08:18:11Z",
@@ -83,7 +83,7 @@
         "labels": {
           "app": "smf",
           "pod-template-hash": "76cbbb8cd6",
-          "release": "sd-core"
+          "release": "tossi-core"
         }
       },
       "timestamp": "2026-10-24T08:18:11Z",
@@ -106,7 +106,7 @@
           "app": "upf",
           "apps.kubernetes.io/pod-index": "0",
           "controller-revision-hash": "upf-6d54659fbc",
-          "release": "sd-core",
+          "release": "tossi-core",
           "statefulset.kubernetes.io/pod-name": "upf-0"
         }
       },

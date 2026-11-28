@@ -23,7 +23,7 @@ import (
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 )
 
-// fakeSliceSMF answers Nsmf_EventExposure like the SD-Core SMF with the Event Exposure
+// fakeSliceSMF answers Nsmf_EventExposure like the TossiCore SMF with the Event Exposure
 // changes does for the slice collector: 201 with PduSessionStatus negotiated, then the
 // immediate report (est PDU_SES_EST) as notifications over h2c. It is a logic-level
 // stand-in, not the SMF code.

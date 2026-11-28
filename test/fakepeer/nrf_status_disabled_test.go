@@ -6,7 +6,7 @@
 package fakepeer
 
 // Discovery-only mode (nrf.statusSubscriptions false, the default): logic tests against the
-// fake NRF. SD-Core evidence comes from the real NRF (test/integration/realnrf_oi14_test.go).
+// fake NRF. TossiCore evidence comes from the real NRF (test/integration/realnrf_oi14_test.go).
 
 import (
 	"context"
@@ -37,7 +37,7 @@ func subscriptionRequests(nrf *fakenrf.NRF) []string {
 // a new API root after one interval, a deregistered or silently expired producer GONE
 // after two missed discoveries.
 func TestDiscoveryOnlyMode(t *testing.T) {
-	for _, mode := range []fakenrf.Mode{fakenrf.ThreeGPP, fakenrf.SDCore} {
+	for _, mode := range []fakenrf.Mode{fakenrf.ThreeGPP, fakenrf.TossiCore} {
 		t.Run(modeName[mode], func(t *testing.T) {
 			h := startManagerWith(t, mode, false)
 			if _, ok := roots(h.inv, "AMF")[amf1]; !ok {

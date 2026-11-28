@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
 # SPDX-License-Identifier: Apache-2.0
 #
-# Compose suite: a single-node MongoDB replica set, the real SD-Core NRF (rel-3.1.2, by
-# digest), the SD-Core AMF and SMF images with the Event Exposure changes, and the NWDAF image.
+# Compose suite: a single-node MongoDB replica set, the real TossiCore NRF (rel-3.1.2, by
+# digest), the TossiCore AMF and SMF images with the Event Exposure changes, and the NWDAF image.
 # The AMF and SMF run without webui, so they do not register in the NRF; the NWDAF reaches them
 # as static producers. Every image must already be in the local Docker store: nothing is
 # pulled. Ports are published on loopback only. Driven by scripts/compose.sh and
@@ -24,7 +24,7 @@ services:
     ports: ["127.0.0.1:27417:27017"]
 
   nrf:
-    image: ghcr.io/omec-project/5gc-nrf@sha256:b8896e2f07b3ded63ed5e275563e7d4d82941501c5b20c828f31c10612929620 # rel-3.1.2
+    image: docker.io/adityagairola23/nrf:3.1.3-fe7e619-tossi # rel-3.1.2
     pull_policy: never
     command: ["nrf", "--cfg", "/opt/nrfcfg.yaml"]
     volumes: ["./nrfcfg.yaml:/opt/nrfcfg.yaml:ro"]

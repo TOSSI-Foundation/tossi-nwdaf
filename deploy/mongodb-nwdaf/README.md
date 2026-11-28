@@ -5,18 +5,18 @@ SPDX-License-Identifier: Apache-2.0
 
 # Dedicated MongoDB for the NWDAF
 
-The NWDAF keeps its subscription state in MongoDB. SD-Core's own MongoDB (`rs0`) is shared by
-every NF, has no authentication in the sd-core 5.0.0 values and no persistence. Enabling
-authentication on `rs0` would change every SD-Core NF's database URL, so the NWDAF gets its own
+The NWDAF keeps its subscription state in MongoDB. TossiCore's own MongoDB (`rs0`) is shared by
+every NF, has no authentication in the TossiCore values and no persistence. Enabling
+authentication on `rs0` would change every TossiCore NF's database URL, so the NWDAF gets its own
 authenticated instance instead. The chart requires it whenever the NWDAF uses a store.
 
 ## What is deployed
 
 | Item | Value |
 |---|---|
-| Chart | Bitnami `mongodb` 16.5.45, the subchart the sd-core 5.0.0 release already uses for `rs0`. `deploy/helm/prepare-chart.sh` caches it as `build/helm/cache/mongodb-16.5.45.tgz` and checks its SHA-256 from `deploy/upstream.env` |
-| Image | `docker.io/bitnamilegacy/mongodb`, the repository the sd-core 5.0.0 values set for `rs0`, with the chart's tag (8.0.13). Make sure the node already has it if nothing may be pulled |
-| Release, namespace | `nwdaf-mongodb` in its own namespace `nwdaf-store`, so no sd-core Helm operation touches it |
+| Chart | Bitnami `mongodb` 16.5.45, the subchart the TossiCore release already uses for `rs0` |
+| Image | `docker.io/bitnamilegacy/mongodb`, the repository the TossiCore values set for `rs0`, with the chart's tag (8.0.13). Make sure the node already has it if nothing may be pulled |
+| Release, namespace | `nwdaf-mongodb` in its own namespace `nwdaf-store`, so no TossiCore Helm operation touches it |
 | Topology | a one-member replica set `rsnwdaf`, so that majority and retryable writes behave as in production |
 | Authentication | on. Root user `root`; user `nwdaf` with `readWrite` on database `nwdaf` only. The passwords and the replica-set key are in Secret `nwdaf-mongodb-auth`, never in Git |
 | NWDAF access | Secret `nwdaf-mongodb-url` (key `url`) in `aether-5gc`, mounted read-only at `/etc/nwdaf/mongodb/url`, with `mongodb.urlFile` pointing there (`deploy/helm/values-nwdaf-lab-dedicated-mongodb.yaml`). The NWDAF ConfigMap holds no credentials, and the NWDAF logs the URL with the password redacted |
@@ -97,4 +97,4 @@ kubectl -n aether-5gc delete secret nwdaf-mongodb-url
 kubectl delete namespace nwdaf-store
 ```
 
-None of these steps touches SD-Core's `rs0`.
+None of these steps touches TossiCore's `rs0`.

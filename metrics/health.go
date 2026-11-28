@@ -158,7 +158,7 @@ func (h *Health) ReadinessHandler() http.Handler {
 	})
 }
 
-// write uses the same plain-text form as the SD-Core AMF health endpoint.
+// write uses the same plain-text form as the TossiCore AMF health endpoint.
 func write(w http.ResponseWriter, ok bool, reason string) { writeAs(w, ok, reason, "not ready: ") }
 
 func writeAs(w http.ResponseWriter, ok bool, reason, failure string) {

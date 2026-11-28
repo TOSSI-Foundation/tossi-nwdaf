@@ -5,13 +5,13 @@
 
 package fakenrf
 
-// NF discovery and status subscriptions. In SDCore mode these reproduce the
-// SD-Core NRF at tag v3.1.2 (omec-project/nrf b9f1d44):
+// NF discovery and status subscriptions. In TossiCore mode these reproduce the
+// TossiCore NRF at tag v3.1.2 (tossi-nrf):
 //   - discovery requires target-nf-type and requester-nf-type (400 otherwise), filters on
 //     service-names, and answers 200 SearchResult{validityPeriod: 100} with camelCase
 //     profiles (producer/nf_discovery.go:424-472; models.NFProfileDiscovery has JSON tags);
 //   - NFStatusSubscribe refuses a subscrCond of only {"nfType": ...} with 400 "Malformed
-//     request syntax": its decoder (omec-project/openapi v2.2.4, SubscrCond.UnmarshalJSON)
+//     request syntax": its decoder (the OpenAPI library v2.2.4, SubscrCond.UnmarshalJSON)
 //     finds it to match NfTypeCond, NfGroupCond and NfGroupListCond. It answers 201 without
 //     Location; the body echoes the request with a subscriptionId that is a UUID with
 //     hyphens, and validityTime is stored as sent (management/api_subscriptions_collection.go:50;
@@ -66,7 +66,7 @@ func (f *NRF) discover(w http.ResponseWriter, r *http.Request, _ string, _ []byt
 	}
 	f.mu.Unlock()
 	validity := 3600
-	if f.mode == SDCore {
+	if f.mode == TossiCore {
 		validity = 100
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -109,7 +109,7 @@ func (f *NRF) subscribe(w http.ResponseWriter, _ *http.Request, _ string, body [
 	if cond, ok := sub["subscrCond"].(map[string]any); ok {
 		nfType, _ = cond["nfType"].(string)
 		serviceName, _ = cond["serviceName"].(string)
-		if f.mode == SDCore && len(cond) == 1 && nfType != "" {
+		if f.mode == TossiCore && len(cond) == 1 && nfType != "" {
 			w.Header().Set("Content-Type", "application/problem+json")
 			w.WriteHeader(http.StatusBadRequest)
 			if err := json.NewEncoder(w).Encode(map[string]any{
@@ -211,7 +211,7 @@ func (f *NRF) DeregisterProducer(id string) error {
 	return f.notifyStatus("NF_DEREGISTERED", p)
 }
 
-// ExpireProducer removes a profile without any notification, as the SD-Core NRF does when
+// ExpireProducer removes a profile without any notification, as the TossiCore NRF does when
 // a profile expires.
 func (f *NRF) ExpireProducer(id string) {
 	f.mu.Lock()
@@ -220,12 +220,12 @@ func (f *NRF) ExpireProducer(id string) {
 }
 
 // notifyStatus sends NFStatusNotify to every subscription for the profile's NF type, over
-// HTTP/1.1 like the SD-Core NRF.
+// HTTP/1.1 like the TossiCore NRF.
 func (f *NRF) notifyStatus(event string, profile map[string]any) error {
 	nfType, _ := profile["nfType"].(string)
 	id, _ := profile["nfInstanceId"].(string)
 	body := map[string]any{"event": event, "nfInstanceUri": f.srv.URL + "/nnrf-nfm/v1/nf-instances/" + id}
-	if f.mode == SDCore {
+	if f.mode == TossiCore {
 		body["completeNfProfile"] = nil
 	} else if event != "NF_DEREGISTERED" {
 		body["nfProfile"] = profile

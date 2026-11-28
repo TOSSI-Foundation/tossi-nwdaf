@@ -31,7 +31,7 @@ func TestNotificationsNotPersisted(t *testing.T) {
 		t.Error("the store still has a raw-notification collection (Notifications)")
 	}
 	h := start(t, setup{
-		amfMode: modeSDCore, smfMode: modeSDCore, amfEnabled: true,
+		amfMode: modeTossiCore, smfMode: modeTossiCore, amfEnabled: true,
 		before: func(h *harness) {
 			h.amf.reports = []gen.AmfEventReport{{
 				Type: evRegistration, State: gen.AmfEventState{Active: true}, TimeStamp: t0, AnyUe: ptr(true),

@@ -21,7 +21,7 @@ import (
 // notification (not stored again), an unknown subscription, an event that was not subscribed and
 // an SMF notification add nothing; a state outside the fixed set is counted as "other".
 func TestAMFReportStatesCounted(t *testing.T) {
-	h := start(t, setup{amfMode: modeSDCore, amfEnabled: true})
+	h := start(t, setup{amfMode: modeTossiCore, amfEnabled: true})
 	h.eventually("ACTIVE", func() bool { return h.state(store.KindAMFEventExposure) == store.StateActive })
 	s := h.sub(store.KindAMFEventExposure)
 	immediate := h.rec.get(h.rec.states) // the 201's immediate reports, counted with source immediate

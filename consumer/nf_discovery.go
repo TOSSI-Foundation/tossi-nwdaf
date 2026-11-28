@@ -34,7 +34,7 @@ var EventExposureService = eekind.Services()
 // LoadOnlyService gives, for each NF type followed for status and load only
 // (dataCollection.nrfLoad.nfTypes), the service whose endpoint is taken as the instance's API
 // root. The NWDAF consumes none of these services; the root only maps the NF's pods to its
-// instance for resource metrics. Each is a service every SD-Core release of the NF registers.
+// instance for resource metrics. Each is a service every TossiCore release of the NF registers.
 var LoadOnlyService = map[gen.NFType]gen.ServiceName{
 	gen.NFTypeAUSF: gen.ServiceNameNausfAuth,
 	gen.NFTypeUDM:  gen.ServiceNameNudmSdm,
@@ -46,7 +46,7 @@ var LoadOnlyService = map[gen.NFType]gen.ServiceName{
 // DiscoveryResult is the outcome of one NFDiscover request.
 type DiscoveryResult struct {
 	Profiles []gen.NrfDiscNFProfile
-	// ValidityPeriod is how long the result may be cached, in seconds (SD-Core: 100).
+	// ValidityPeriod is how long the result may be cached, in seconds (TossiCore: 100).
 	ValidityPeriod int
 }
 
@@ -95,7 +95,7 @@ func (n *NRF) DiscoverAs(ctx context.Context, targetType, requesterType gen.NFTy
 }
 
 // hasNfInstances says whether a SearchResult body has the nfInstances attribute, also as an
-// explicit null (an empty result, as the SD-Core NRF may encode it) or with another letter case
+// explicit null (an empty result, as the TossiCore NRF may encode it) or with another letter case
 // (interop.Decode matches keys case-insensitively).
 func hasNfInstances(body []byte) bool {
 	var attrs map[string]json.RawMessage
@@ -114,7 +114,7 @@ func hasNfInstances(body []byte) bool {
 // {scheme}://{authority}/{apiPrefix}). It uses the service entry's scheme with its FQDN
 // or first IPv4 endpoint and port, and falls back to the profile's FQDN or first IPv4
 // address. The port defaults to the scheme's. See ServiceEndpoint for the
-// SD-Core form of apiPrefix.
+// TossiCore form of apiPrefix.
 func ServiceAPIRoot(p gen.NrfDiscNFProfile, service gen.ServiceName) (string, error) {
 	root, _, err := ServiceEndpoint(p, service)
 	return root, err
@@ -124,7 +124,7 @@ func ServiceAPIRoot(p gen.NrfDiscNFProfile, service gen.ServiceName) (string, er
 // entry (interop.AbsoluteAPIPrefix, interop.APIPrefixAuthorityMismatch) for the caller to
 // count.
 //
-// TS 29.510 defines apiPrefix as path segments, but the SD-Core AMF and SMF register the whole
+// TS 29.510 defines apiPrefix as path segments, but the TossiCore AMF and SMF register the whole
 // apiRoot there ("https://amf:29518"), and the SMF profile has no other port. An apiPrefix
 // with a URI scheme is therefore taken as the apiRoot,
 // but only an http(s) URI with a host and no userinfo, query or fragment, whose scheme is the
@@ -146,8 +146,8 @@ func ServiceEndpoint(p gen.NrfDiscNFProfile, service gen.ServiceName) (string, [
 		}
 	}
 	// nfServices is deprecated in TS 29.510 Rel-18 in favour of nfServiceList, which is read
-	// first, but the SD-Core NRF v3.1.2 still returns nfServices too.
-	legacy := p.NfServices //nolint:staticcheck // SA1019: needed for SD-Core interoperability
+	// first, but the TossiCore NRF v3.1.2 still returns nfServices too.
+	legacy := p.NfServices //nolint:staticcheck // SA1019: needed for TossiCore interoperability
 	if svc == nil && legacy != nil {
 		for _, s := range *legacy {
 			if s.ServiceName == service {
@@ -220,7 +220,7 @@ func ServiceEndpoint(p gen.NrfDiscNFProfile, service gen.ServiceName) (string, [
 	return root, nil, nil
 }
 
-// parseAPIPrefix tells an apiPrefix that is a whole apiRoot (absolute, the SD-Core form) from a
+// parseAPIPrefix tells an apiPrefix that is a whole apiRoot (absolute, the TossiCore form) from a
 // path-style one (TS 29.510), and refuses either form when it cannot be used: an absolute one
 // that is not an http(s) URI with a host and nothing but a path after it, a path-style one with
 // a query or fragment.

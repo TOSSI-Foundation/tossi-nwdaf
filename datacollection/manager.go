@@ -732,7 +732,7 @@ func (m *Manager) subscribe(ctx context.Context, e *entry) {
 }
 
 // addressHeld returns another entry of the same kind whose subscription is at the same API root,
-// if there is one: a producer address gets one subscription. The SD-Core
+// if there is one: a producer address gets one subscription. The TossiCore
 // SMF registers its Service address and takes a new NF instance ID at every start
 // (smf/context/context.go), so until the NRF expires the old profile, discovery lists two SMFs
 // at one address, and a POST for each would give that SMF two subscriptions. A holder of a kind
@@ -869,7 +869,7 @@ func (m *Manager) renew(ctx context.Context, e *entry) {
 	case err == nil && !expiry.IsZero() && !expiry.After(now):
 		err = fmt.Errorf("%s granted an expiry in the past (%s)", peer, expiry.Format(time.RFC3339))
 	case err == nil && !e.sub.Expiry.IsZero() && !expiry.After(e.sub.Expiry):
-		// The answer does not extend the subscription (the SD-Core AMF v3.3.2 answers the
+		// The answer does not extend the subscription (the TossiCore AMF v3.3.2 answers the
 		// expiry it was created with): renewing at once again would loop. Retried with back-off
 		// like a failed renewal; at expiry the subscription is replaced.
 		err = fmt.Errorf("%s answered the renewal with expiry %s, not later than %s", peer,
@@ -1236,7 +1236,7 @@ func (m *Manager) replace(current, e *entry) {
 
 // keepRead reads a subscription of a previous run back (GET, kept on 200), for a kind that can be
 // read back (reader; the SMF), and makes e ACTIVE if the producer still holds it as this NWDAF
-// would request it now. Anything else, a 404, a 501 (SD-Core SMF v4.3.3) or no answer, means it
+// would request it now. Anything else, a 404, a 501 (TossiCore SMF v4.3.3) or no answer, means it
 // is not kept.
 func (m *Manager) keepRead(ctx context.Context, e *entry) bool {
 	s := e.sub

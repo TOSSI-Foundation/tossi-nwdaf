@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
 # SPDX-License-Identifier: Apache-2.0
 #
-# As the ConfigMap aether-5gc/smf of an Aether SD-Core deployment: no UE routing.
+# As the ConfigMap aether-5gc/smf of an Aether TossiCore deployment: no UE routing.
 info: {description: Routing information for UE, version: 1.0.0}

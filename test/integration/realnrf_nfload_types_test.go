@@ -19,8 +19,8 @@ import (
 )
 
 // TestRealNRFNFLoadAllTypes: NF_LOAD for the NF types followed for status and load only
-// (dataCollection.nrfLoad.nfTypes), on the real SD-Core NRF image. One synthetic profile per
-// type is registered the way the SD-Core NF registers (its Service name as host of its
+// (dataCollection.nrfLoad.nfTypes), on the real TossiCore NRF image. One synthetic profile per
+// type is registered the way the TossiCore NF registers (its Service name as host of its
 // primary service), then heart-beats once with load and loadTimeStamp as a load-reporting NF
 // does. The NWDAF discovers them without a service filter; GET /analytics answers each
 // instance with its load and REGISTERED share, through an nfTypes filter.

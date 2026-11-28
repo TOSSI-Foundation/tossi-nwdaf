@@ -2,14 +2,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 #
-# Image layout follows the SD-Core network function images (omec-project/amf/Dockerfile):
+# Image layout follows the TossiCore network function images (tossi-amf/Dockerfile):
 # the same digest-pinned Go builder and Alpine runtime, OCI labels, the binary in
 # /usr/local/bin, no ENTRYPOINT (the Helm chart runs "nwdaf -cfg <file>").
 #
 # Build with "make docker-build". It prepares two inputs on the host first, so the
 # build itself needs no network access:
 #   - the Go types generated from the pinned, checksum-verified 3GPP YAMLs (make generate);
-#   - vendored Go modules (go mod vendor), as the SD-Core Makefiles do.
+#   - vendored Go modules (go mod vendor), as the TossiCore Makefiles do.
 # The 3GPP YAMLs themselves are excluded from the build context (.dockerignore).
 
 FROM golang:1.27.1-bookworm@sha256:69a7b9788769bec032d238959b61854e9ae87f57be9029ec04e9885fabf99195 AS builder
@@ -40,7 +40,7 @@ LABEL org.opencontainers.image.source="${VCS_URL}" \
     org.opencontainers.image.revision="${VCS_REF}" \
     org.opencontainers.image.url="${VCS_URL}" \
     org.opencontainers.image.title="nwdaf" \
-    org.opencontainers.image.description="Network Data Analytics Function (NWDAF) for SD-Core" \
+    org.opencontainers.image.description="Network Data Analytics Function (NWDAF) for TossiCore" \
     org.opencontainers.image.vendor="${VENDOR}" \
     org.opencontainers.image.licenses="Apache-2.0"
 

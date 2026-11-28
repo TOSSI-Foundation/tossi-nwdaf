@@ -8,7 +8,7 @@ package datacollection
 // Characterisation tests for all-NF stage 2 (the producer-kind registry): what the manager
 // does today for the AMF and SMF kinds, as seen from outside, pinned before the refactor so
 // that it can be shown not to change. Against the fakeProducer test double; not evidence of
-// interoperability with the SD-Core AMF or SMF.
+// interoperability with the TossiCore AMF or SMF.
 //
 // What is compared, and how:
 //   - requests: method, path, Content-Type, Accept, and the body as decoded JSON (attribute
@@ -348,7 +348,7 @@ func notification[V any](t *testing.T, raw string) V {
 // stored: the stored-record checks of stage 2 are gone, and the result "stored" is "accepted".
 func TestCharacteriseNotificationAccounting(t *testing.T) {
 	h := start(t, setup{
-		amfMode: modeSDCore, smfMode: modeSpec, amfEnabled: true, smfEnabled: true,
+		amfMode: modeTossiCore, smfMode: modeSpec, amfEnabled: true, smfEnabled: true,
 		before: func(h *harness) {
 			h.smf.smfFeatures = "30024"
 			h.amf.reports = []gen.AmfEventReport{{
@@ -442,7 +442,7 @@ func TestCharacteriseNotificationAccounting(t *testing.T) {
 // TestCharacteriseGauges: nwdaf_ee_subscriptions is set for every kind and every state, also
 // for a kind that is not enabled.
 func TestCharacteriseGauges(t *testing.T) {
-	h := start(t, setup{amfMode: modeSDCore, amfEnabled: true})
+	h := start(t, setup{amfMode: modeTossiCore, amfEnabled: true})
 	h.eventually("ACTIVE", func() bool { return h.state(store.KindAMFEventExposure) == store.StateActive })
 	want := map[string]int{}
 	for _, k := range []string{"AMF_EE", "SMF_EE", "UPF_EE"} {
@@ -484,12 +484,12 @@ func series(t *testing.T, m *metrics.Metrics, prefixes ...string) map[string]flo
 
 // TestCharacteriseMetricSeries: the Event Exposure series /metrics exposes (names, label names
 // and values, and the peer label of deviations), with the real metrics implementation: an
-// SD-Core-like AMF with an immediate report and one notification sent twice, and an SD-Core
+// TossiCore-like AMF with an immediate report and one notification sent twice, and an TossiCore
 // SMF that answers 501.
 func TestCharacteriseMetricSeries(t *testing.T) {
 	reg := metrics.New("test")
 	h := start(t, setup{
-		amfMode: modeSDCore, smfMode: modeSDCore, amfEnabled: true, smfEnabled: true,
+		amfMode: modeTossiCore, smfMode: modeTossiCore, amfEnabled: true, smfEnabled: true,
 		opts: func(o *Options) { o.Recorder = reg },
 		before: func(h *harness) {
 			h.amf.reports = []gen.AmfEventReport{{
@@ -517,7 +517,7 @@ func TestCharacteriseMetricSeries(t *testing.T) {
 		`nwdaf_ee_reports_total{event="REGISTRATION_STATE_REPORT",kind="AMF_EE"}`:                                                                  2,
 		`nwdaf_ee_report_states_total{access="3GPP_ACCESS",event="REGISTRATION_STATE_REPORT",kind="AMF_EE",source="immediate",state="REGISTERED"}`: 1,
 		`nwdaf_ee_report_states_total{access="3GPP_ACCESS",event="REGISTRATION_STATE_REPORT",kind="AMF_EE",source="notify",state="DEREGISTERED"}`:  1,
-		// The SD-Core AMF's 201 has no Location and a bare ID; the SD-Core SMF's 501 is application/json.
+		// The TossiCore AMF's 201 has no Location and a bare ID; the TossiCore SMF's 501 is application/json.
 		`nwdaf_sbi_peer_deviation_total{kind="missing-location",peer="AMF"}`:     1,
 		`nwdaf_sbi_peer_deviation_total{kind="relative-resource-id",peer="AMF"}`: 1,
 		`nwdaf_sbi_peer_deviation_total{kind="problem-media-type",peer="SMF"}`:   1,

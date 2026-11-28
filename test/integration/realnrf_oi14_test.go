@@ -7,7 +7,7 @@
 
 package integration
 
-// Status subscriptions against the real SD-Core NRF (image 5gc-nrf:rel-3.1.2 on loopback,
+// Status subscriptions against the real TossiCore NRF (image 5gc-nrf:rel-3.1.2 on loopback,
 // scripts/realnrf.sh): what the NRF persists for status subscriptions, what survives an
 // abrupt NWDAF termination and a subscription's validityTime, what a notification failure
 // does to NFRegister, and how discovery-only mode (nrf.statusSubscriptions false, the

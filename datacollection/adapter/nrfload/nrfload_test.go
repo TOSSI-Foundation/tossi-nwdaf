@@ -50,7 +50,7 @@ func TestObserveStoresTheReportedLoad(t *testing.T) {
 	rec := &counts{}
 	s := New(time.Hour, clk, rec)
 
-	// A load an AMF heart-beat left in the SD-Core NRF, with its loadTimeStamp.
+	// A load an AMF heart-beat left in the TossiCore NRF, with its loadTimeStamp.
 	ts := time.Date(2026, 10, 24, 9, 48, 19, 0, time.UTC)
 	s.Observe(profile(amfID, gen.NFTypeAMF, ptr(2), &ts))
 	got := s.Series(amfID)
@@ -96,7 +96,7 @@ func TestObserveIgnoresAndRejects(t *testing.T) {
 	if s.Latest() != nil && len(s.Latest()) != 0 {
 		t.Errorf("stored %+v", s.Latest())
 	}
-	// Out of range: the SD-Core NRF stores it (and then breaks the profile); never kept here.
+	// Out of range: the TossiCore NRF stores it (and then breaks the profile); never kept here.
 	for _, v := range []int{-1, 101, 150} {
 		s.Observe(profile(amfID, gen.NFTypeAMF, ptr(v), &ts))
 	}

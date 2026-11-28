@@ -113,7 +113,7 @@ type SmfCreated struct {
 }
 
 // SmfSubscribe sends Nsmf_EventExposure Subscribe (POST {apiRoot}/nsmf-event-exposure/v1/subscriptions,
-// TS 29.508 §4.2.3.2). A non-2xx answer is returned as *client.StatusError; the SD-Core
+// TS 29.508 §4.2.3.2). A non-2xx answer is returned as *client.StatusError; the TossiCore
 // SMF answers 501 to every operation.
 func (e *EventExposure) SmfSubscribe(ctx context.Context, apiRoot string, req gen.NsmfEventExposure) (*SmfCreated, error) {
 	const op = "SmfEventExposureSubscribe"
@@ -219,7 +219,7 @@ type SmfFetched struct {
 // SmfGet reads a subscription (GET {uri}, TS29508_Nsmf_EventExposure.yaml
 // GetIndividualSubcription): 200 with the NsmfEventExposure. Any other answer, a 404 for a
 // subscription the SMF no longer holds among them, is returned as *client.StatusError; the
-// SD-Core SMF v4.3.3 answers 501. Restart recovery reads SMF subscriptions this way.
+// TossiCore SMF v4.3.3 answers 501. Restart recovery reads SMF subscriptions this way.
 func (e *EventExposure) SmfGet(ctx context.Context, uri string) (SmfFetched, error) {
 	const op = "SmfEventExposureGet"
 	x, err := e.do(ctx, client.Request{Peer: PeerSMF, Operation: op, Method: http.MethodGet, URL: uri})

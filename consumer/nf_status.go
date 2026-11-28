@@ -19,7 +19,7 @@ import (
 // NF_REGISTERED, and one of nfProfile, profileChanges or completeNfProfile for
 // NF_PROFILE_CHANGED. Without a profile it is fetched with NFProfileRetrieval; a
 // MissingNfProfile deviation is reported unless profileChanges made the notification
-// conformant. The SD-Core NRF sends none of them.
+// conformant. The TossiCore NRF sends none of them.
 // For NF_DEREGISTERED there is no profile to return (nil, nil, nil).
 //
 // The NFStatusSubscribe / NFStatusNotify flow itself is run by package nfstatus.

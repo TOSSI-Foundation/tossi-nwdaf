@@ -39,7 +39,7 @@ func readAll(t *testing.T, resp *http.Response) string {
 }
 
 // TestPlainHTTPProtocols: with sbi.scheme http the listener serves HTTP/1.1 and h2c
-// with prior knowledge (util/http2_util), as the SD-Core NFs do.
+// with prior knowledge (util/http2_util), as the TossiCore NFs do.
 func TestPlainHTTPProtocols(t *testing.T) {
 	rt := startRuntime(t, "http", nil, pingRoute)
 	url := "http://" + rt.SBIAddr().String() + "/" + testAPI + "/v1/ping"
@@ -49,7 +49,7 @@ func TestPlainHTTPProtocols(t *testing.T) {
 		proto *http.Protocols
 		want  string
 	}{
-		{"HTTP/1.1 (what SD-Core NRF and AMF callback clients send)", protocols(true, false, false), proto11},
+		{"HTTP/1.1 (what TossiCore NRF and AMF callback clients send)", protocols(true, false, false), proto11},
 		{"h2c with prior knowledge", protocols(false, false, true), proto2},
 	}
 	for _, tc := range cases {

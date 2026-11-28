@@ -7,8 +7,8 @@
 
 package integration
 
-// The compose suite, against the stack of test/compose/compose.yaml: the real SD-Core NRF
-// image, the SD-Core AMF and SMF images with the Event Exposure changes, MongoDB and the NWDAF
+// The compose suite, against the stack of test/compose/compose.yaml: the real TossiCore NRF
+// image, the TossiCore AMF and SMF images with the Event Exposure changes, MongoDB and the NWDAF
 // image, each in its own container. `make compose-test` starts the stack, runs
 // TestS15Compose and stops it; the test reaches the containers through their loopback ports
 // (NWDAF_S15_*) and changes them only through scripts/compose.sh (restart, kill, stop).
@@ -112,7 +112,7 @@ func (e *s15) get(t *testing.T, u string) (int, []byte) {
 	return resp.StatusCode, body
 }
 
-// field reads an attribute of a decoded JSON object, ignoring the letter case: the SD-Core NRF
+// field reads an attribute of a decoded JSON object, ignoring the letter case: the TossiCore NRF
 // answers NF profiles with Go field names.
 func field(m map[string]any, name string) any {
 	for k, v := range m {

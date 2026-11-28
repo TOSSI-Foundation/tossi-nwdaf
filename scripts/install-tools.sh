@@ -5,8 +5,8 @@
 # Installs the development toolchain into the user's home directory, without root.
 # Every download is verified against a pinned SHA-256 (or the publisher's checksum file).
 #
-#   Go            -> $TOOLS_PREFIX/sdk/go         (same version as the SD-Core builder image)
-#   golangci-lint -> $TOOLS_PREFIX/bin            (same version as SD-Core CI)
+#   Go            -> $TOOLS_PREFIX/sdk/go         (same version as the TossiCore builder image)
+#   golangci-lint -> $TOOLS_PREFIX/bin            (same version as TossiCore CI)
 #   hadolint      -> $TOOLS_PREFIX/bin
 #   reuse         -> $TOOLS_PREFIX/venvs/reuse    (Python venv), linked into $TOOLS_PREFIX/bin
 #   helm          -> $TOOLS_PREFIX/bin            (same version as Aether OnRamp, vars/main.yml)
@@ -18,7 +18,7 @@
 set -euo pipefail
 
 TOOLS_PREFIX="${TOOLS_PREFIX:-$HOME/.local}"
-CACHE_DIR="${CACHE_DIR:-$HOME/.cache/sdcore-nwdaf-tools}"
+CACHE_DIR="${CACHE_DIR:-$HOME/.cache/tossi-nwdaf-tools}"
 
 GO_VERSION="1.27.1"
 GO_SHA256_LINUX_AMD64="63d339f0da5ab53635a56f2490a7984dfe12dfcff22ad749f63edaf590168445"

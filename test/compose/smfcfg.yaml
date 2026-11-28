@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
 # SPDX-License-Identifier: Apache-2.0
 #
-# The SMF configuration of an Aether SD-Core deployment (aether-5gc/smf), reduced as
+# The SMF configuration of an Aether TossiCore deployment (aether-5gc/smf), reduced as
 # amfcfg.yaml is: plain http, no database store, no Kafka, no NRF cache, unreachable webuiUri
 # (no UPF, no slice).
 # Subscription URIs carry registerIPv4 (smf:29502); the test reads them through the published

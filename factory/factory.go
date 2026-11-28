@@ -24,10 +24,10 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// NwdafConfig is the loaded configuration, as in the other SD-Core network functions.
+// NwdafConfig is the loaded configuration, as in the other TossiCore network functions.
 var NwdafConfig Config
 
-// Defaults. Ports and the MongoDB URL follow the SD-Core chart conventions.
+// Defaults. Ports and the MongoDB URL follow the TossiCore chart conventions.
 const (
 	defaultNwdafName             = "NWDAF"
 	defaultSbiScheme             = "https"
@@ -78,7 +78,7 @@ const (
 	defaultRMTokenFile           = "/var/run/secrets/kubernetes.io/serviceaccount/token"
 	defaultRMCaFile              = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
 
-	// envNfID overrides the NF instance ID, as for the SD-Core AMF (amf/util/init_context.go).
+	// envNfID overrides the NF instance ID, as for the TossiCore AMF (amf/util/init_context.go).
 	envNfID = "NF_ID"
 )
 
@@ -95,7 +95,7 @@ var (
 	// aggregate uses them (D-ALL-7 P1: UE-level data is processed only where an approved
 	// aggregate needs it). They can be configured.
 	defaultSmfEvents = []string{"PDU_SES_EST", "PDU_SES_REL"}
-	// The SD-Core chart's NF Deployments (label app=<name>, Service <name>).
+	// The TossiCore chart's NF Deployments (label app=<name>, Service <name>).
 	defaultRMWorkloads = []Workload{
 		{App: "amf", NfType: string(gen.NFTypeAMF)},
 		{App: "smf", NfType: string(gen.NFTypeSMF)},
@@ -457,7 +457,7 @@ func resolve(c *Configuration) []error {
 	case c.NfInstanceId != "":
 		c.ResolvedNfInstanceId = c.NfInstanceId
 	default:
-		// Same derivation as the SD-Core AMF: stable across restarts for a given name.
+		// Same derivation as the TossiCore AMF: stable across restarts for a given name.
 		c.ResolvedNfInstanceId = uuid.NewSHA1(uuid.NameSpaceOID, []byte(c.NwdafName)).String()
 	}
 

@@ -4,7 +4,7 @@
 //
 
 // Package logger provides the NWDAF's zap loggers, one per category, with the same
-// encoder settings as the SD-Core network functions (e.g. omec-project/amf/logger).
+// encoder settings as the TossiCore network functions (e.g. tossi-amf/logger).
 package logger
 
 import (

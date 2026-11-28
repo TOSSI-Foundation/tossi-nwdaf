@@ -4,11 +4,11 @@
 //
 
 // Package interop holds the rules the NWDAF applies to SBI responses and notifications
-// so that it works with 3GPP-conformant peers and with the SD-Core network functions,
+// so that it works with 3GPP-conformant peers and with the TossiCore network functions,
 // which deviate from 3GPP in the following ways:
 //
 //   - the NRF returns NF profiles with Go field names ("NfInstanceId") and explicit
-//     nulls, because omec-project/openapi models.NFProfile has no JSON tags
+//     nulls, because the OpenAPI library's models.NFProfile has no JSON tags
 //     (nrf/producer/nf_management.go:505-509);
 //   - NRF status notifications never carry nfProfile, although TS 29.510 requires it for
 //     NF_REGISTERED and NF_PROFILE_CHANGED (nrf/producer/nf_management.go:860-863);
@@ -38,7 +38,7 @@ import (
 
 // Decode reads an inbound JSON body leniently. Unknown attributes are ignored, as
 // TS 29.500 §6.6.2 requires; keys match case-insensitively (encoding/json behaviour), so
-// SD-Core's Go-field-name profiles decode; explicit nulls leave attributes absent.
+// TossiCore's Go-field-name profiles decode; explicit nulls leave attributes absent.
 // Inbound data from peers is never rejected on schema grounds.
 func Decode(body []byte, v any) error {
 	return json.Unmarshal(body, v)
@@ -85,10 +85,10 @@ const (
 	MissingNfProfile Deviation = "missing-nf-profile"
 	// ProblemMediaType: an error response whose ProblemDetails body is sent as
 	// application/json instead of application/problem+json (TS 29.500 §5.2.7.2); the
-	// SD-Core AMF and SMF do this.
+	// TossiCore AMF and SMF do this.
 	ProblemMediaType Deviation = "problem-media-type"
 	// AbsoluteAPIPrefix: an NF service's apiPrefix holds the whole apiRoot
-	// ("https://amf:29518"), not the path segments of TS 29.510; the SD-Core AMF and SMF do
+	// ("https://amf:29518"), not the path segments of TS 29.510; the TossiCore AMF and SMF do
 	// this.
 	AbsoluteAPIPrefix Deviation = "absolute-api-prefix"
 	// APIPrefixAuthorityMismatch: the host or port of an absolute apiPrefix is not the
@@ -129,7 +129,7 @@ type Outcome int
 
 const (
 	Success     Outcome = iota // any 2xx (TS 29.500 Table 5.2.7.1-1, NOTE 2)
-	Redirect                   // 3xx: follow per TS 29.500 §6.10.9 (not used by SD-Core)
+	Redirect                   // 3xx: follow per TS 29.500 §6.10.9 (not used by TossiCore)
 	Retryable                  // 429, 500, 502, 503, 504: try again with back-off
 	Unsupported                // 501, 405: the peer does not implement the operation
 	Rejected                   // other 4xx/5xx: not retried with back-off (datacollection: after retry.unsupportedRetry)

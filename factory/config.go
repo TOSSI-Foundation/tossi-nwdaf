@@ -18,7 +18,7 @@ import (
 const NWDAF_EXPECTED_CONFIG_VERSION = "1.0.0"
 
 // Config is the content of nwdafcfg.yaml. The top-level layout (info / configuration /
-// logger) is the one every SD-Core network function uses.
+// logger) is the one every TossiCore network function uses.
 type Config struct {
 	Info          *Info              `yaml:"info"`
 	Configuration *Configuration     `yaml:"configuration"`
@@ -62,8 +62,8 @@ type PlmnId struct {
 	Mnc string `yaml:"mnc"`
 }
 
-// Sbi describes the NWDAF's own SBI server. The key names are the SD-Core ones
-// (e.g. omec-project/amf/factory). registerIPv4 may hold an IPv4 address, a fully
+// Sbi describes the NWDAF's own SBI server. The key names are the TossiCore ones
+// (e.g. the AMF's factory package). registerIPv4 may hold an IPv4 address, a fully
 // qualified domain name, or the name of an environment variable holding either.
 type Sbi struct {
 	Scheme       string `yaml:"scheme"`
@@ -94,7 +94,7 @@ type NwdafInfo struct {
 type Nrf struct {
 	PatchNwdafInfoAfterRegister *bool `yaml:"patchNwdafInfoAfterRegister,omitempty"`
 	// StatusSubscriptions enables NRF status subscriptions (NFStatusSubscribe). Default
-	// false: the SD-Core NRF v3.1.2 never expires them and fails the NFRegister of every
+	// false: the TossiCore NRF v3.1.2 never expires them and fails the NFRegister of every
 	// matching NF while their callback is unreachable. Producers are then followed by
 	// discovery alone. Enable it only for an NRF whose behaviour has been verified.
 	StatusSubscriptions *bool `yaml:"statusSubscriptions,omitempty"`
@@ -167,7 +167,7 @@ type ResourceMetrics struct {
 	Namespace string `yaml:"namespace,omitempty"`
 	TokenFile string `yaml:"tokenFile,omitempty"`
 	CaFile    string `yaml:"caFile,omitempty"`
-	// LabelKey is the pod label that names the workload ("app" in the SD-Core chart).
+	// LabelKey is the pod label that names the workload ("app" in the TossiCore chart).
 	LabelKey   string        `yaml:"labelKey,omitempty"`
 	Interval   time.Duration `yaml:"interval,omitempty"`
 	Timeout    time.Duration `yaml:"timeout,omitempty"`
@@ -209,7 +209,7 @@ type AnalyticsNotification struct {
 // NfLoadAnalytics configures NF_LOAD. Assigned gives the CPU and memory assigned to each
 // instance of an NF type (Kubernetes quantities); without it nfCpuUsage/nfMemoryUsage are
 // not provided (TS 23.288: "usage of assigned resources"). It is a budget the operator
-// declares, standing in for the TS 28.552 assigned virtual resources, which SD-Core does not
+// declares, standing in for the TS 28.552 assigned virtual resources, which TossiCore does not
 // expose; a value above it is reported as is, above 100.
 type NfLoadAnalytics struct {
 	Assigned []AssignedResources `yaml:"assigned,omitempty"`

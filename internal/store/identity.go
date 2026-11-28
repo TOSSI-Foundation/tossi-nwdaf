@@ -26,7 +26,7 @@ const (
 
 // SubscriptionKey is the unique key of a southbound subscription: one subscription per
 // kind, producer and scope. producer is the producer's NF instance ID, or its API root
-// when it has none (the SD-Core NRF registers no instance ID of its own). scope tells
+// when it has none (the TossiCore NRF registers no instance ID of its own). scope tells
 // apart several subscriptions of one kind at one producer; for NRF status subscriptions
 // it is the subscribed NF type (nrf.statusSubscriptionNfTypes), otherwise it is empty.
 //

@@ -7,8 +7,8 @@
 // operations (PUT, PATCH, DELETE, GET /nnrf-nfm/v1/nf-instances/{id}), NF discovery and
 // status subscriptions (status.go), for tests only.
 //
-// It is NOT the SD-Core NRF. In SDCore mode it reproduces these SD-Core NRF behaviours, as
-// read from the omec-project/nrf source at tag v3.1.2 (the NRF the SD-Core chart deploys,
+// It is NOT the TossiCore NRF. In TossiCore mode it reproduces these TossiCore NRF behaviours, as
+// read from the tossi-nrf source (v3.1.2) (the NRF the TossiCore chart deploys,
 // 5gc-nrf:rel-3.1.2):
 //
 //   - NF profiles in responses use Go field names and carry explicit nulls;
@@ -19,12 +19,12 @@
 //     unknown NF instance (:481-503, handler :98-119);
 //   - DELETE answers 204 also for an unknown NF instance (:315-371);
 //   - DELETE waits 1 s before deleting (:327); the fake waits only when
-//     Options.DeregisterDelay is set (SDCoreDeregisterDelay is the real value);
+//     Options.DeregisterDelay is set (TossiCoreDeregisterDelay is the real value);
 //   - PATCH requires Content-Type application/json-patch+json, PUT application/json.
 //
 // In 3GPP mode it answers like a conformant NRF (camelCase, 200 for a replacing PUT, 404
 // for an unknown NF instance, 204 for PATCH when configured). Passing tests against this
-// fake are not evidence of interoperability with a running SD-Core NRF.
+// fake are not evidence of interoperability with a running TossiCore NRF.
 package fakenrf
 
 import (
@@ -44,16 +44,16 @@ import (
 	"unicode"
 )
 
-// SDCoreDeregisterDelay is how long the SD-Core NRF (v3.1.2) waits in NFDeregister
+// TossiCoreDeregisterDelay is how long the TossiCore NRF (v3.1.2) waits in NFDeregister
 // before deleting the profile (producer/nf_management.go:327).
-const SDCoreDeregisterDelay = time.Second
+const TossiCoreDeregisterDelay = time.Second
 
 // Mode selects the NRF behaviour to emulate.
 type Mode int
 
 const (
 	ThreeGPP Mode = iota // conformant responses
-	SDCore               // the SD-Core NRF deviations listed in the package comment
+	TossiCore               // the TossiCore NRF deviations listed in the package comment
 )
 
 // Request is one request the fake received.
@@ -86,13 +86,13 @@ type Options struct {
 	HeartBeatTimer int  // seconds returned in profiles (default 60)
 	PatchNoContent bool // 3GPP mode only: answer PATCH with 204 instead of 200 + profile
 	TLS            bool // serve HTTPS (h2 + HTTP/1.1) with a test certificate
-	// DeregisterDelay: SDCore mode only, the time DELETE waits before deleting
-	// (SDCoreDeregisterDelay reproduces the SD-Core NRF). Zero answers at once.
+	// DeregisterDelay: TossiCore mode only, the time DELETE waits before deleting
+	// (TossiCoreDeregisterDelay reproduces the TossiCore NRF). Zero answers at once.
 	DeregisterDelay time.Duration
 }
 
 // New starts a fake NRF on a loopback port and stops it at the end of the test. Without
-// TLS it accepts HTTP/1.1 and h2c, like the SD-Core NRF (util/http2_util).
+// TLS it accepts HTTP/1.1 and h2c, like the TossiCore NRF (util/http2_util).
 func New(t *testing.T, opts Options) *NRF {
 	t.Helper()
 	f := &NRF{
@@ -128,7 +128,7 @@ func New(t *testing.T, opts Options) *NRF {
 func (f *NRF) URL() string { return f.srv.URL }
 
 // CAFile writes the fake's TLS certificate to a PEM file that clients can trust, as the
-// SD-Core chart CA is trusted by the NFs. TLS mode only.
+// TossiCore chart CA is trusted by the NFs. TLS mode only.
 func (f *NRF) CAFile(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "nrf-ca.crt")
@@ -255,7 +255,7 @@ func (f *NRF) put(w http.ResponseWriter, r *http.Request, id string, body []byte
 		problem(w, http.StatusBadRequest, "MANDATORY_IE_INCORRECT")
 		return
 	}
-	if f.mode == SDCore {
+	if f.mode == TossiCore {
 		delete(p, "nwdafInfo") // nrf/context/management_data.go:377-396
 	}
 	f.mu.Lock()
@@ -269,7 +269,7 @@ func (f *NRF) put(w http.ResponseWriter, r *http.Request, id string, body []byte
 		f.writeProfile(w, http.StatusOK, out) // TS 29.510: 200 when an existing profile is replaced
 		return
 	}
-	// SD-Core: 201 with Location for a new and for a replaced profile.
+	// TossiCore: 201 with Location for a new and for a replaced profile.
 	w.Header().Set("Location", "http://"+r.Host+"/nnrf-nfm/v1/nf-instances/"+id)
 	f.writeProfile(w, http.StatusCreated, out)
 }
@@ -293,7 +293,7 @@ func (f *NRF) patch(w http.ResponseWriter, r *http.Request, id string, body []by
 	reject := f.rejectNwdafOps
 	f.mu.Unlock()
 	if !ok {
-		if f.mode == SDCore {
+		if f.mode == TossiCore {
 			problem(w, http.StatusInternalServerError, "SYSTEM_FAILURE") // "Update procedure failed"
 			return
 		}
@@ -327,11 +327,11 @@ func (f *NRF) patch(w http.ResponseWriter, r *http.Request, id string, body []by
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	f.writeProfile(w, http.StatusOK, out) // SD-Core: always 200 with the profile
+	f.writeProfile(w, http.StatusOK, out) // TossiCore: always 200 with the profile
 }
 
 func (f *NRF) del(w http.ResponseWriter, _ *http.Request, id string, _ []byte) {
-	if f.mode == SDCore && f.deleteDelay > 0 {
+	if f.mode == TossiCore && f.deleteDelay > 0 {
 		time.Sleep(f.deleteDelay)
 	}
 	f.mu.Lock()
@@ -342,7 +342,7 @@ func (f *NRF) del(w http.ResponseWriter, _ *http.Request, id string, _ []byte) {
 		problem(w, http.StatusNotFound, "RESOURCE_CONTEXT_NOT_FOUND")
 		return
 	}
-	w.WriteHeader(http.StatusNoContent) // SD-Core: 204 also for an unknown instance
+	w.WriteHeader(http.StatusNoContent) // TossiCore: 204 also for an unknown instance
 }
 
 func (f *NRF) get(w http.ResponseWriter, _ *http.Request, id string, _ []byte) {
@@ -366,8 +366,8 @@ func (f *NRF) Store(profile map[string]any) {
 
 func (f *NRF) writeProfile(w http.ResponseWriter, status int, p map[string]any) {
 	var out any = p
-	if f.mode == SDCore {
-		out = sdcoreEncoding(p)
+	if f.mode == TossiCore {
+		out = coreEncoding(p)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -376,9 +376,9 @@ func (f *NRF) writeProfile(w http.ResponseWriter, status int, p map[string]any) 
 	}
 }
 
-// sdcoreEncoding mimics how the SD-Core NRF serialises the untagged models.NFProfile:
+// coreEncoding mimics how the TossiCore NRF serialises the untagged models.NFProfile:
 // top-level keys become Go field names, and unset attributes appear as null.
-func sdcoreEncoding(p map[string]any) map[string]any {
+func coreEncoding(p map[string]any) map[string]any {
 	out := map[string]any{"Locality": nil, "Load": nil, "Priority": nil, "Capacity": nil, "RecoveryTime": nil}
 	for k, v := range p {
 		out[goFieldName(k)] = v

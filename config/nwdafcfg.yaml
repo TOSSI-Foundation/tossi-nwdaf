@@ -29,7 +29,7 @@ configuration:
     servingNfTypeList: [AMF, SMF]
   nrf:
     patchNwdafInfoAfterRegister: true
-    # Keep false with SD-Core: the SD-Core NRF v3.1.2 never expires a status
+    # Keep false with TossiCore: the TossiCore NRF v3.1.2 never expires a status
     # subscription and answers the NFRegister of every AMF/SMF 500 NOTIFICATION_ERROR while
     # the subscription's callback is unreachable (NWDAF killed or removed). With false,
     # producers are followed by discovery every reconcileInterval. Enable only for an NRF

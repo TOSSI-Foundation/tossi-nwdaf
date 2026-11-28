@@ -24,7 +24,7 @@ import (
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 )
 
-// TestRealNRFNFLoadAnalytics: the NWDAF runtime with the NF_LOAD engine on the real SD-Core
+// TestRealNRFNFLoadAnalytics: the NWDAF runtime with the NF_LOAD engine on the real TossiCore
 // NRF image. A test AMF heart-beats its load the way a load-reporting AMF does (load +
 // loadTimeStamp); the NWDAF learns it from NRF discovery only. The test checks that
 //   - the NRF accepts and returns the nwdafInfo that advertises NF_LOAD;
@@ -63,7 +63,7 @@ func TestRealNRFNFLoadAnalytics(t *testing.T) {
 	t.Cleanup(stop)
 
 	// The consumer accepts h2c: the NWDAF's SBI client uses prior-knowledge h2c for http://
-	// peers (TS 29.500 HTTP/2), as the SD-Core NFs do. An HTTP/1.1-only server sees only the
+	// peers (TS 29.500 HTTP/2), as the TossiCore NFs do. An HTTP/1.1-only server sees only the
 	// connection preface ("PRI *", empty body).
 	var mu sync.Mutex
 	var notes [][]byte

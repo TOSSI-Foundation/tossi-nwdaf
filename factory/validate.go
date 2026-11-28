@@ -29,9 +29,9 @@ var (
 	mncPattern = regexp.MustCompile(`^\d{2,3}$`)
 	// TS 29.571 Fqdn pattern (length 4..253). A bare Kubernetes Service name such as
 	// "nwdaf" does not match: the NRF profile needs the full name, for example
-	// "nwdaf.aether-5gc.svc.cluster.local", which the SD-Core chart certificate covers.
+	// "nwdaf.aether-5gc.svc.cluster.local", which the TossiCore chart certificate covers.
 	fqdnPattern = regexp.MustCompile(`^([0-9A-Za-z]([-0-9A-Za-z]{0,61}[0-9A-Za-z])?\.)+[A-Za-z]{2,63}\.?$`)
-	// An environment variable name, as SD-Core allows in registerIPv4 (e.g. POD_IP).
+	// An environment variable name, as TossiCore allows in registerIPv4 (e.g. POD_IP).
 	envNamePattern = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 
 	supportedServices = []string{"nnwdaf-eventssubscription", "nnwdaf-analyticsinfo"}
@@ -275,10 +275,10 @@ func validateMongodb(c *Configuration) []error {
 	return errs
 }
 
-// LoadOnlyNfTypes are the NF types dataCollection.nrfLoad.nfTypes may add: the SD-Core
+// LoadOnlyNfTypes are the NF types dataCollection.nrfLoad.nfTypes may add: the TossiCore
 // control-plane NFs that register at the NRF but have no Event Exposure service the NWDAF
 // consumes, and the UPF, which registers only with the NRF registration of the UPF fork
-// (nrf.enable; the released SD-Core UPF does not register). The NRF has no profile of its
+// (nrf.enable; the released TossiCore UPF does not register). The NRF has no profile of its
 // own in discovery.
 var LoadOnlyNfTypes = []string{"AUSF", "UDM", "UDR", "PCF", "NSSF", "UPF"}
 
@@ -519,7 +519,7 @@ func validateResourceMetrics(r *ResourceMetrics) []error {
 	seen := map[string]bool{}
 	for i, w := range r.Workloads {
 		if !isDNSLabel(w.App) {
-			add("%s.workloads[%d].app %q is not a label value of the SD-Core form", key, i, w.App)
+			add("%s.workloads[%d].app %q is not a label value of the TossiCore form", key, i, w.App)
 		}
 		if seen[w.App] {
 			add("%s.workloads[%d].app %q is listed twice", key, i, w.App)

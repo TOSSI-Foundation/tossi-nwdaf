@@ -24,11 +24,11 @@ func TestResourceURI(t *testing.T) {
 			want: "https://amf.aether-5gc.svc.cluster.local:29518/namf-evts/v1/subscriptions/7",
 		},
 		{
-			name: "SD-Core AMF: no Location, bare integer id", bodyID: "1", coll: amfColl, want: amfColl + "/1",
+			name: "TossiCore AMF: no Location, bare integer id", bodyID: "1", coll: amfColl, want: amfColl + "/1",
 			devs: []Deviation{MissingLocation, RelativeResourceID},
 		},
 		{
-			name: "SD-Core NRF: no Location, UUID subscriptionId", bodyID: "0b6c0f0e-7a5d-4c1b-9e2f-3a4b5c6d7e8f", coll: nrfColl,
+			name: "TossiCore NRF: no Location, UUID subscriptionId", bodyID: "0b6c0f0e-7a5d-4c1b-9e2f-3a4b5c6d7e8f", coll: nrfColl,
 			want: nrfColl + "/0b6c0f0e-7a5d-4c1b-9e2f-3a4b5c6d7e8f", devs: []Deviation{MissingLocation, RelativeResourceID},
 		},
 		{
@@ -72,11 +72,11 @@ func TestClassify(t *testing.T) {
 }
 
 func TestSuccessDeviation(t *testing.T) {
-	// SD-Core AMF: DELETE answered 200 "{}" where TS 29.518 defines 204.
+	// TossiCore AMF: DELETE answered 200 "{}" where TS 29.518 defines 204.
 	if got := SuccessDeviation(200, 204); !reflect.DeepEqual(got, []Deviation{UnexpectedSuccessCode}) {
 		t.Errorf("AMF DELETE 200: got %v", got)
 	}
-	// SD-Core NRF heartbeat: PATCH answered 200 with the profile; TS 29.510 defines 200 and 204.
+	// TossiCore NRF heartbeat: PATCH answered 200 with the profile; TS 29.510 defines 200 and 204.
 	if got := SuccessDeviation(200, 200, 204); got != nil {
 		t.Errorf("NRF PATCH 200: got %v", got)
 	}
@@ -97,7 +97,7 @@ func TestProfileFetchNeeded(t *testing.T) {
 		fetch               bool
 		devs                []Deviation
 	}{
-		{EventNFRegistered, false, false, true, []Deviation{MissingNfProfile}}, // SD-Core NRF
+		{EventNFRegistered, false, false, true, []Deviation{MissingNfProfile}}, // TossiCore NRF
 		{EventNFProfileChanged, false, false, true, []Deviation{MissingNfProfile}},
 		{EventNFRegistered, true, false, false, nil}, // 3GPP-conformant NRF
 		{EventNFProfileChanged, true, false, false, nil},

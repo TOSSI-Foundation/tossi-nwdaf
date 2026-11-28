@@ -18,7 +18,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// patchNF sends an NFUpdate (heart-beat) the way the SD-Core NFs do: a JSON Patch body.
+// patchNF sends an NFUpdate (heart-beat) the way the TossiCore NFs do: a JSON Patch body.
 func (n *realNRF) patchNF(t *testing.T, id string, ops []map[string]any) (int, string) {
 	t.Helper()
 	b, err := json.Marshal(ops)
@@ -82,7 +82,7 @@ func heartbeat(load any, ts string) []map[string]any {
 	return ops
 }
 
-// TestRealNRFHeartbeatLoad (TS 29.510 V19.8.0 §5.2.2.3.2): the SD-Core NRF stores the load
+// TestRealNRFHeartbeatLoad (TS 29.510 V19.8.0 §5.2.2.3.2): the TossiCore NRF stores the load
 // an NF adds to its heart-beat and returns it in NFDiscover:
 //   - "add /load" and "add /loadTimeStamp" are accepted (200) and returned by discovery;
 //   - a plain heart-beat keeps the latest load;

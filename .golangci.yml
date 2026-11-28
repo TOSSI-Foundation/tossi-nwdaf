@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
 # SPDX-License-Identifier: Apache-2.0
 #
-# Copied from omec-project/amf (Apache-2.0); only local-prefixes and exclusions changed.
+# Copied from tossi-amf (Apache-2.0); only local-prefixes and exclusions changed.
 version: "2"
 run:
   concurrency: 4
@@ -128,7 +128,7 @@ formatters:
     goimports:
       local-prefixes:
         - github.com/TOSSI-Foundation/tossi-nwdaf
-        - github.com/omec-project
+        - github.com/TOSSI-Foundation
   exclusions:
     generated: lax
     paths:

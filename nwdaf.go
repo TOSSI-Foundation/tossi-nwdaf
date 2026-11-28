@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-// Command nwdaf is the SD-Core Network Data Analytics Function.
+// Command nwdaf is the TossiCore Network Data Analytics Function.
 //
-// Usage, as for the other SD-Core network functions: nwdaf -cfg <nwdafcfg.yaml>
+// Usage, as for the other TossiCore network functions: nwdaf -cfg <nwdafcfg.yaml>
 package main
 
 import (

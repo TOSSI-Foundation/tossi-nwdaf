@@ -22,10 +22,10 @@ import (
 
 // StatusSubscription is a created NRF status subscription.
 type StatusSubscription struct {
-	URI string // resource URI, from Location or (SD-Core) the subscriptionId
+	URI string // resource URI, from Location or (TossiCore) the subscriptionId
 	ID  string
 	// ValidityTime is when the NRF ends the subscription; zero if it set none (the
-	// SD-Core NRF ignores and echoes the requested value).
+	// TossiCore NRF ignores and echoes the requested value).
 	ValidityTime time.Time
 	Deviations   []interop.Deviation
 }
@@ -33,8 +33,8 @@ type StatusSubscription struct {
 // StatusSubscriptionRequest builds the SubscriptionData for the producers of one NF type:
 // notifications for every registration event of the NF instances offering its Event
 // Exposure service, from the NWDAF nwdafID, to notifyURI. The condition is a
-// ServiceNameCond, the same filter as discovery: the SD-Core NRF v3.1.2 refuses an
-// NfTypeCond with 400, because its decoder (omec openapi v2.2.4) finds {"nfType": ...} to
+// ServiceNameCond, the same filter as discovery: the TossiCore NRF v3.1.2 refuses an
+// NfTypeCond with 400, because its decoder (its OpenAPI library) finds {"nfType": ...} to
 // match NfTypeCond, NfGroupCond and NfGroupListCond.
 func StatusSubscriptionRequest(nfType gen.NFType, notifyURI, nwdafID string, validity time.Time) (gen.SubscriptionData, error) {
 	service, ok := EventExposureService[nfType]

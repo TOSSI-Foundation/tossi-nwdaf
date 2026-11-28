@@ -25,7 +25,7 @@ const (
 	testServer    = "https://h:6443"
 )
 
-// fixture is a PodMetricsList of an SD-Core deployment (five of its pods): the AMF, SMF and
+// fixture is a PodMetricsList of an TossiCore deployment (five of its pods): the AMF, SMF and
 // NRF, the five-container UPF pod, and the Kafka pod, which has no app label.
 func fixture(t *testing.T) []byte {
 	t.Helper()

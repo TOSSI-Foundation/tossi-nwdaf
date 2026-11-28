@@ -51,7 +51,7 @@ func TestUesInAreaCounted(t *testing.T) {
 	area := []gen.AmfEventArea{{SNssai: &slice}}
 	sink := &uesSink{}
 	h := start(t, setup{
-		amfMode: modeSDCore, amfEnabled: true,
+		amfMode: modeTossiCore, amfEnabled: true,
 		opts: func(o *Options) {
 			o.UesInArea = sink
 			o.AMF.Events = append(o.AMF.Events, gen.AmfEvent{Type: gen.UESINAREAREPORT, ImmediateFlag: ptr(true), AreaList: &area})

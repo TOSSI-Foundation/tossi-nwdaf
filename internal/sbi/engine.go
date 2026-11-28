@@ -4,7 +4,7 @@
 //
 
 // Package sbi builds the NWDAF's SBI HTTP handler: a gin engine with an access log in the
-// SD-Core format (path only, no query string) plus the request handling TS 29.500
+// TossiCore format (path only, no query string) plus the request handling TS 29.500
 // requires: ProblemDetails error bodies, 405 with Allow, 501 for unknown methods, 415
 // for unsupported media types, 413 for oversized bodies, and 400 INVALID_API / 404 for
 // unknown URIs.
@@ -64,7 +64,7 @@ var acceptedMediaTypes = []string{"application/json", "application/json-patch+js
 
 // NewEngine returns the SBI engine. Services add their routes with Group.
 func NewEngine(opts Options) *gin.Engine {
-	// Not the SD-Core util's NewGinWithZap: its access log and its panic dump record the query
+	// Not the TossiCore util's NewGinWithZap: its access log and its panic dump record the query
 	// string, where a consumer's tgt-ue carries UE identifiers. Panics are handled by recovery.
 	engine := gin.New()
 	engine.Use(accessLog())

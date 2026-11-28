@@ -53,7 +53,7 @@ type exchange struct {
 //     ES3XX) and defined by TS 29.500 §6.10.9 for any SBI. A relative Location is resolved
 //     against the request URL (RFC 9110 §10.2.2). The SBI client itself never follows
 //     redirects.
-//   - An error body sent as application/json is decoded as ProblemDetails, as the SD-Core
+//   - An error body sent as application/json is decoded as ProblemDetails, as the TossiCore
 //     AMF and SMF send them, and reported as interop.ProblemMediaType.
 func (e *EventExposure) do(ctx context.Context, req client.Request) (exchange, error) {
 	resp, err := e.client.Do(ctx, req)

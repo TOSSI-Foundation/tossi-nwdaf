@@ -4,8 +4,8 @@
 //
 
 // Package nfregistration keeps the NWDAF registered with the NRF: register, heartbeat,
-// recover, deregister. It follows the SD-Core AMF behaviour
-// (omec-project/amf/nfregistration): retry registration every registrationRetry, send the
+// recover, deregister. It follows the TossiCore AMF behaviour
+// (tossi-amf/nfregistration): retry registration every registrationRetry, send the
 // heartbeat PATCH at the heartBeatTimer the NRF returns, and register again after any
 // failed heartbeat. Differences: no package-level state (so it can be tested), the
 // nwdafInfo PATCH workaround, and a readiness check that tolerates short NRF outages.
@@ -27,7 +27,7 @@ import (
 	"github.com/TOSSI-Foundation/tossi-nwdaf/logger"
 )
 
-// defaultHeartbeat is used when the NRF returns no heartBeatTimer (as in the SD-Core AMF).
+// defaultHeartbeat is used when the NRF returns no heartBeatTimer (as in the TossiCore AMF).
 const defaultHeartbeat = 60 * time.Second
 
 // NRF is the part of consumer.NRF the registrar uses.
@@ -47,7 +47,7 @@ type Observer interface {
 type Options struct {
 	Profile gen.NFProfile
 	// PatchNwdafInfo sends "add /nwdafInfo" after registering when the NRF's copy of the
-	// profile lacks it (the SD-Core NRF drops nwdafInfo at NFRegister).
+	// profile lacks it (the TossiCore NRF drops nwdafInfo at NFRegister).
 	PatchNwdafInfo bool
 	// RetryInterval separates registration attempts while the NRF is unavailable.
 	RetryInterval time.Duration
@@ -170,7 +170,7 @@ func (r *Registrar) register(ctx context.Context) time.Duration {
 }
 
 // heartbeat sends the NFUpdate keep-alive: replace /nfStatus REGISTERED, exactly what the
-// SD-Core NFs send. Any failure leads to a new registration, as in the SD-Core AMF.
+// TossiCore NFs send. Any failure leads to a new registration, as in the TossiCore AMF.
 func (r *Registrar) heartbeat(ctx context.Context) time.Duration {
 	patch := []gen.PatchItem{{Op: gen.PatchOperationReplace, Path: "/nfStatus", Value: gen.NFStatusREGISTERED}}
 	updated, err := r.nrf.Update(ctx, r.opts.Profile.NfInstanceId, patch)

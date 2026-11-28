@@ -2,13 +2,13 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 #
-# Targets follow the SD-Core NF Makefiles (e.g. omec-project/amf), plus the
+# Targets follow the TossiCore NF Makefiles (e.g. tossi-amf), plus the
 # 3GPP API fetch / code-generation / contract-test targets this NF needs.
 
 PROJECT_NAME             := nwdaf
 VERSION                  ?= $(shell cat ./VERSION 2>/dev/null || echo "dev")
 
-## Docker configuration (same variables as the SD-Core NF Makefiles)
+## Docker configuration (same variables as the TossiCore NF Makefiles)
 DOCKER_REGISTRY          ?=
 DOCKER_REPOSITORY        ?=
 DOCKER_TAG               ?= $(VERSION)
@@ -59,9 +59,6 @@ verify-apis: ## Re-verify the fetched YAMLs against the manifest
 generate: fetch-apis ## Bundle the selected 3GPP schemas and generate Go types (build artifact)
 	go generate ./internal/models/...
 
-sdcore-fixtures: ## Regenerate test/fixtures/sdcore from omec-project/openapi v2.2.5 models
-	go -C test/fixtures/sdcore/generator run . ..
-
 ## ---- Build ----------------------------------------------------------------
 
 build: $(BIN_DIR)/$(BINARY_NAME) ## Build the nwdaf binary
@@ -79,7 +76,7 @@ $(BIN_DIR):
 
 ## ---- Container image -----------------------------------------------------
 # Needs Docker. The image build itself runs offline: the generated 3GPP types and the
-# vendored modules are prepared here first, as the SD-Core Makefiles vendor modules.
+# vendored modules are prepared here first, as the TossiCore Makefiles vendor modules.
 
 docker-build: generate ## Build the container image $(DOCKER_IMAGENAME)
 	@echo "Building Docker image: $(DOCKER_IMAGENAME)"
@@ -109,8 +106,8 @@ $(COVERAGE_DIR):
 
 # Test categories:
 #   unit         in-process, no network listener, no 3GPP files
-#   contract     in-process, checks wire formats against the fetched 3GPP YAMLs and SD-Core bodies
-#   fake-peer    loopback HTTP against in-process fake peers (fake NRF); NOT SD-Core interop
+#   contract     in-process, checks wire formats against the fetched 3GPP YAMLs and TossiCore bodies
+#   fake-peer    loopback HTTP against in-process fake peers (fake NRF); NOT TossiCore interop
 #   integration  real loopback listeners, TLS and the built binary (build tag "integration")
 UNIT_PACKAGES = $(shell go list ./... | grep -v '/test/')
 
@@ -120,10 +117,10 @@ unit-test: generate | $(COVERAGE_DIR) ## Run unit tests with the race detector a
 	go test -race -failfast -coverprofile=$(COVERAGE_DIR)/coverage-unit.txt -covermode=atomic $(UNIT_PACKAGES)
 	go -C tools test -race ./...
 
-contract-test: generate ## Run contract tests (3GPP schemas, SD-Core compatibility)
-	go test -race -count=1 ./test/contract/... ./test/sdcorecompat/...
+contract-test: generate ## Run contract tests (3GPP schemas, TossiCore compatibility)
+	go test -race -count=1 ./test/contract/... ./test/corecompat/...
 
-fake-peer-test: generate ## Run tests against in-process fake peers (fake NRF); not SD-Core interop
+fake-peer-test: generate ## Run tests against in-process fake peers (fake NRF); not TossiCore interop
 	go test -race -count=1 ./test/fakepeer/...
 
 integration-test: generate ## Run integration tests (loopback listeners, TLS, binary; no external services)
@@ -135,20 +132,20 @@ integration-test: generate ## Run integration tests (loopback listeners, TLS, bi
 mongo-test: generate ## Run the MongoDB store tests against a temporary local replica set
 	go test -race -count=1 -timeout 60m -tags mongo ./internal/store/mongo/... ./test/mongoinit/...
 
-# Interoperability with the real SD-Core NRF image (ghcr.io/omec-project/5gc-nrf:rel-3.1.2,
+# Interoperability with the real TossiCore NRF image (docker.io/adityagairola23/nrf:3.1.3-fe7e619-tossi,
 # pinned by digest in scripts/realnrf.sh), run on 127.0.0.1 with its own throw-away replica
 # set. Needs sudo docker, mongod, mongosh, and the image in the local Docker store; nothing is
 # pulled and no cluster is touched. Includes the NRF status-subscription tests (orphan
 # subscriptions, discovery-only mode; about 15 min); set NWDAF_OI14_EVIDENCE=<dir> to keep
 # their raw mongosh dumps and NWDAF process logs.
 REALNRF_ENV = NWDAF_REAL_NRF=http://127.0.0.1:29610 NWDAF_REAL_NRF_MONGO='mongodb://127.0.0.1:27317/?replicaSet=rsnrf'
-realnrf-test: generate ## Run the NRF interoperability tests against the real SD-Core NRF image on loopback
+realnrf-test: generate ## Run the NRF interoperability tests against the real TossiCore NRF image on loopback
 	scripts/realnrf.sh start
 	$(REALNRF_ENV) go test -race -count=1 -v -timeout 40m -tags 'integration realnrf' -run RealNRF ./test/integration/; \
 		status=$$?; scripts/realnrf.sh stop; exit $$status
 
-# Compose suite: test/compose/compose.yaml with the real SD-Core NRF image, the
-# SD-Core AMF and SMF images with the Event Exposure changes, MongoDB and the NWDAF image, all in
+# Compose suite: test/compose/compose.yaml with the real TossiCore NRF image, the
+# TossiCore AMF and SMF images with the Event Exposure changes, MongoDB and the NWDAF image, all in
 # the local Docker store (nothing is pulled). Set S15_AMF_IMAGE, S15_SMF_IMAGE and
 # S15_NWDAF_IMAGE; S15_EVIDENCE keeps the container logs (default build/compose-s15).
 S15_ENV = NWDAF_S15_NRF=http://127.0.0.1:29710 NWDAF_S15_METRICS=http://127.0.0.1:29789 \
@@ -158,29 +155,14 @@ compose-test: generate ## Run the compose suite (needs sudo docker and the S15_*
 	$(S15_ENV) go test -count=1 -v -timeout 30m -tags 'integration compose' -run S15 ./test/integration/; \
 		status=$$?; scripts/compose.sh down; exit $$status
 
-sdcore-decode-test: generate ## Decode the NWDAF's NRF requests with the SD-Core NRF's own model library
-	cd test/sdcoredecode && go test -count=1 ./...
-
-## ---- Helm chart (SD-Core 5g-control-plane, Aether OnRamp) --------------------
-# Offline checks of deploy/helm/patches and deploy/onramp: helm lint, helm template,
-# kubeconform and the NWDAF configuration loader (deploy/helm/README.md). Needs helm and
-# kubeconform (scripts/install-tools.sh) and network access on the first run.
-HELM_WORK_DIR            ?= build/helm
-
-helm-check: generate ## Check the chart patches offline (helm lint/template, kubeconform, config loader)
-	deploy/helm/prepare-chart.sh $(HELM_WORK_DIR)
-	NWDAF_HELM_WORK=$(abspath $(HELM_WORK_DIR)) go test -count=1 -timeout 30m -tags helm ./test/helmchart/...
-
 ## ---- Code quality -----------------------------------------------------------
 
 fmt: ## Format Go code
 	go fmt $(GO_PACKAGES)
 
-lint: generate ## Run golangci-lint (same version as SD-Core CI)
-	golangci-lint run --build-tags integration,helm,mongo,realnrf,compose $(GO_PACKAGES)
+lint: generate ## Run golangci-lint
+	golangci-lint run --build-tags integration,mongo,realnrf,compose $(GO_PACKAGES)
 	cd tools && golangci-lint run --config ../.golangci.yml ./...
-	cd test/fixtures/sdcore/generator && golangci-lint run --config ../../../../.golangci.yml ./...
-	cd test/sdcoredecode && golangci-lint run --config ../../.golangci.yml ./...
 
 check-reuse: ## Check REUSE / SPDX compliance
 	reuse lint
@@ -201,4 +183,4 @@ env: ## Show build environment
 	@echo "DOCKER_IMAGENAME=$(DOCKER_IMAGENAME)"
 	@go version
 
-.PHONY: binary docker-build docker-push docker-clean hadolint sdcore-fixtures help fetch-apis verify-apis generate build all test unit-test contract-test fake-peer-test integration-test mongo-test realnrf-test compose-test sdcore-decode-test helm-check fmt lint check-reuse check clean print-version env
+.PHONY: binary docker-build docker-push docker-clean hadolint help fetch-apis verify-apis generate build all test unit-test contract-test fake-peer-test integration-test mongo-test realnrf-test compose-test fmt lint check-reuse check clean print-version env

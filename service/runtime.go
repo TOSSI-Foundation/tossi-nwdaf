@@ -165,7 +165,7 @@ func NewRuntime(cfg *factory.Configuration, version string) (*Runtime, error) {
 		Recorder:            r.Metrics,
 	})
 
-	// SSLKEYLOGFILE is honoured as in the SD-Core NFs (a debugging aid, off by default).
+	// SSLKEYLOGFILE is honoured as in the TossiCore NFs (a debugging aid, off by default).
 	sslKeyLog := os.Getenv("SSLKEYLOGFILE")
 	srv, err := http2_util.NewServer(net.JoinHostPort(cfg.ResolvedBindingAddr, strconv.Itoa(cfg.Sbi.Port)), sslKeyLog, r.engine)
 	if srv == nil {

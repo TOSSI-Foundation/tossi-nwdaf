@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
 # SPDX-License-Identifier: Apache-2.0
 #
-# Compose suite: `make compose-test` on test/compose/compose.yaml, with the real SD-Core NRF
-# image, the SD-Core AMF and SMF images with the Event Exposure changes, MongoDB and the NWDAF
+# Compose suite: `make compose-test` on test/compose/compose.yaml, with the real TossiCore NRF
+# image, the TossiCore AMF and SMF images with the Event Exposure changes, MongoDB and the NWDAF
 # image.
 #
 # The AMF, SMF and NWDAF images are local builds and are not published to any registry, so

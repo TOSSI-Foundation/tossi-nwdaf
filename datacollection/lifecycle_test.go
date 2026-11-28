@@ -7,7 +7,7 @@ package datacollection
 
 // Logic tests of restart recovery, the store rules of the state machine and the state
 // transitions not covered in manager_test.go. Like those, they run against the fakeProducer
-// double and are not evidence of SD-Core behaviour.
+// double and are not evidence of TossiCore behaviour.
 
 import (
 	"context"
@@ -378,10 +378,10 @@ func TestRestartSMFUnavailable(t *testing.T) {
 	}
 }
 
-// TestRestartSMFNotImplemented: against the SD-Core SMF v4.3.3 (501 to everything) the GET does
+// TestRestartSMFNotImplemented: against the TossiCore SMF v4.3.3 (501 to everything) the GET does
 // not keep anything; the record is replaced and the new subscription is UNSUPPORTED.
 func TestRestartSMFNotImplemented(t *testing.T) {
-	h := start(t, setup{smfMode: modeSDCore, smfEnabled: true, before: func(h *harness) {
+	h := start(t, setup{smfMode: modeTossiCore, smfEnabled: true, before: func(h *harness) {
 		h.seed(store.Subscription{
 			CorrID: corrOld, Kind: store.KindSMFEventExposure, ProducerNfInstanceID: smfID, ProducerAPIRoot: h.smf.URL(),
 			State: store.StateActive, ResourceURI: h.smf.URL() + collSMF + "/1", Expiry: t0.Add(time.Hour),
@@ -744,7 +744,7 @@ func TestStoreDeleteFailedThenKeyTaken(t *testing.T) {
 // after retry.unsupportedRetry; RETRY_WAIT becomes GONE when the producer leaves.
 func TestTransitionsOnProducerChange(t *testing.T) {
 	t.Run("UNSUPPORTED", func(t *testing.T) {
-		h := start(t, setup{smfMode: modeSDCore, smfEnabled: true})
+		h := start(t, setup{smfMode: modeTossiCore, smfEnabled: true})
 		h.eventually("UNSUPPORTED", func() bool { return h.state(store.KindSMFEventExposure) == store.StateUnsupported })
 		spec := newFakeProducer(t, modeSpec)
 		h.inv.Upsert(nfctx.Producer{NfInstanceID: smfID, NfType: consumer.PeerSMF, APIRoot: spec.URL(), Source: nfctx.SourceNotification}, true)
@@ -821,7 +821,7 @@ func (h *harness) step() {
 
 const smfRestartedID = "52000000-0000-4000-8000-0000000000b2"
 
-// TestSMFRestartNewInstanceID: the SD-Core SMF v4.3.3 takes a new random NF
+// TestSMFRestartNewInstanceID: the TossiCore SMF v4.3.3 takes a new random NF
 // instance ID at every start (smf/context/context.go:30) and keeps its address, so after a
 // restart discovery lists the new SMF next to the old profile until the NRF expires it. The
 // address gets one subscription: the new SMF's POST finds the old subscription gone (GET 404)

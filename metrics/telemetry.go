@@ -4,8 +4,8 @@
 //
 
 // Package metrics exposes the NWDAF's Prometheus metrics and its health endpoints on
-// one plain-HTTP listener (port 9089 by default), as the SD-Core AMF and SMF do
-// (omec-project/amf/metrics). Unlike them it uses its own registry and mux instead of
+// one plain-HTTP listener (port 9089 by default), as the TossiCore AMF and SMF do
+// (tossi-amf/metrics). Unlike them it uses its own registry and mux instead of
 // process-wide globals, so several instances can coexist in tests.
 package metrics
 
@@ -204,7 +204,7 @@ func New(version string) *Metrics {
 	droppedHandshakes := prometheus.NewCounterFunc(prometheus.CounterOpts{
 		Name: "nwdaf_sbi_dropped_handshake_probes_total",
 		Help: "Connections to the SBI listener closed before completing the TLS handshake " +
-			"(typically TCP health probes), counted by omec-project/util/http2_util.",
+			"(typically TCP health probes), counted by Tossi-libs util/http2_util.",
 	}, func() float64 { return float64(http2_util.DroppedHandshakeProbes()) })
 
 	m.registry.MustRegister(

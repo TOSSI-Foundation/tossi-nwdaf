@@ -3,7 +3,7 @@
 #
 # CI for the NWDAF. Every job calls the same Makefile targets used locally,
 # so a green "make check test" on a workstation means a green pipeline.
-# The tool versions match scripts/install-tools.sh and SD-Core CI.
+# The tool versions match scripts/install-tools.sh and TossiCore CI.
 
 name: CI
 
