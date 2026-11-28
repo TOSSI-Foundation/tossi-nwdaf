@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/factory"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/factory"
 )
 
 // TestLivenessThroughNRFOutage: with no NRF at all, readiness fails, but the

@@ -11,8 +11,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/problem"
-	"github.com/Mragankk/sdcore-nwdaf/producer"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/problem"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/producer"
 	"github.com/gin-gonic/gin"
 )
 

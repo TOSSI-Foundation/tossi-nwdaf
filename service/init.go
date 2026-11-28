@@ -12,8 +12,8 @@ import (
 	"context"
 	"path/filepath"
 
-	"github.com/Mragankk/sdcore-nwdaf/factory"
-	"github.com/Mragankk/sdcore-nwdaf/logger"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/factory"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/logger"
 	utilLogger "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"github.com/urfave/cli/v3"
 )

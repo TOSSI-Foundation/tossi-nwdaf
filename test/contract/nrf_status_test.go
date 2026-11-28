@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/consumer"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/test/spec"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/consumer"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/test/spec"
 )
 
 // TestStatusSubscriptionConformsToTS29510 validates the NFStatusSubscribe body the NWDAF

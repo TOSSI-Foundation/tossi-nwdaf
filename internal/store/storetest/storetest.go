@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/store"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
 )
 
 // NewStore returns an empty store; the test closes it.

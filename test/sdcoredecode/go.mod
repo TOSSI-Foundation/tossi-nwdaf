@@ -1,10 +1,10 @@
-module github.com/Mragankk/sdcore-nwdaf/test/sdcoredecode
+module github.com/TOSSI-Foundation/tossi-nwdaf/test/sdcoredecode
 
 go 1.26.0
 
 require (
 	github.com/omec-project/openapi/v2 v2.2.4
-	github.com/Mragankk/sdcore-nwdaf v0.0.0
+	github.com/TOSSI-Foundation/tossi-nwdaf v0.0.0
 )
 
 require (
@@ -48,4 +48,4 @@ require (
 	gopkg.in/validator.v2 v2.0.1 // indirect
 )
 
-replace github.com/Mragankk/sdcore-nwdaf => ../..
+replace github.com/TOSSI-Foundation/tossi-nwdaf => ../..

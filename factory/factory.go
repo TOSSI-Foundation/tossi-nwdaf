@@ -18,8 +18,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/logger"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/logger"
 	"github.com/google/uuid"
 	"go.yaml.in/yaml/v4"
 )

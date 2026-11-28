@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/logger"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/logger"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"

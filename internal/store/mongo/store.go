@@ -14,9 +14,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/clock"
-	"github.com/Mragankk/sdcore-nwdaf/internal/store"
-	"github.com/Mragankk/sdcore-nwdaf/logger"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/clock"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/logger"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/mongoapi"
 	mongodriver "go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"

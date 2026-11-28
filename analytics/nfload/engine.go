@@ -29,11 +29,11 @@ import (
 	"sort"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/analytics"
-	"github.com/Mragankk/sdcore-nwdaf/datacollection/adapter/kubemetrics"
-	"github.com/Mragankk/sdcore-nwdaf/datacollection/adapter/nrfload"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/observation"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/datacollection/adapter/kubemetrics"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/datacollection/adapter/nrfload"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/observation"
 )
 
 // NRFSource is the NRF-derived input (nrfload.Store).

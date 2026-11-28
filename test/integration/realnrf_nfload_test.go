@@ -20,8 +20,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/factory"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/factory"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 )
 
 // TestRealNRFNFLoadAnalytics: the NWDAF runtime with the NF_LOAD engine on the real SD-Core

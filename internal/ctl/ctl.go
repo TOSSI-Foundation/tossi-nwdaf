@@ -35,11 +35,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/consumer"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/client"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/interop"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/problem"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/consumer"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/client"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/interop"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/problem"
 )
 
 // Exit statuses.

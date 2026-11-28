@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/internal/store"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
 )
 
 // TestAllIsTheAMFSMFAndUPF: the list holds the two kinds the NWDAF collected from before it

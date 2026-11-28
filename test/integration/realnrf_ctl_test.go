@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/factory"
-	"github.com/Mragankk/sdcore-nwdaf/internal/ctl"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/factory"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/ctl"
 )
 
 // TestRealNRFNwdafctl: nwdafctl discovers the running NWDAF through the real SD-Core NRF

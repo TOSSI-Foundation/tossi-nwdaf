@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/analytics/sliceload"
-	"github.com/Mragankk/sdcore-nwdaf/datacollection"
-	"github.com/Mragankk/sdcore-nwdaf/internal/clock"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics/sliceload"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/datacollection"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/clock"
 )
 
 // Unknown is the slice label of reports without an S-NSSAI (a UPF that serves several slices).

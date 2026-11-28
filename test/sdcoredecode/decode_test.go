@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/consumer"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/consumer"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 )

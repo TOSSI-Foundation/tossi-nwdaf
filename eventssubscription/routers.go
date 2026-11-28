@@ -8,11 +8,11 @@
 package eventssubscription
 
 import (
-	"github.com/Mragankk/sdcore-nwdaf/analyticsinfo"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/problem"
-	"github.com/Mragankk/sdcore-nwdaf/producer"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/analyticsinfo"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/problem"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/producer"
 	"github.com/gin-gonic/gin"
 )
 

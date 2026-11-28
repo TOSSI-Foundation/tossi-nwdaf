@@ -17,12 +17,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/analytics"
-	"github.com/Mragankk/sdcore-nwdaf/internal/clock"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/problem"
-	"github.com/Mragankk/sdcore-nwdaf/internal/store"
-	"github.com/Mragankk/sdcore-nwdaf/logger"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/clock"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/problem"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/logger"
 	"github.com/google/uuid"
 )
 

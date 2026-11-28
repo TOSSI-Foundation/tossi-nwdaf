@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/consumer"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/consumer"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 )
 
 const nupf = "TS29564_Nupf_EventExposure.yaml"

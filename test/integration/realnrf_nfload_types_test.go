@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/factory"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/factory"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 )
 
 // TestRealNRFNFLoadAllTypes: NF_LOAD for the NF types followed for status and load only

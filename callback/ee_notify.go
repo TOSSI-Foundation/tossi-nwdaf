@@ -12,12 +12,12 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/Mragankk/sdcore-nwdaf/datacollection"
-	"github.com/Mragankk/sdcore-nwdaf/internal/eekind"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/problem"
-	"github.com/Mragankk/sdcore-nwdaf/internal/store"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/datacollection"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/eekind"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/problem"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
 	"github.com/gin-gonic/gin"
 )
 

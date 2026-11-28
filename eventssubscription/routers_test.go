@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Mragankk/sdcore-nwdaf/analytics"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi"
-	"github.com/Mragankk/sdcore-nwdaf/producer"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/producer"
 	"github.com/gin-gonic/gin"
 )
 

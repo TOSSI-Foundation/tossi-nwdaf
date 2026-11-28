@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/clock"
-	"github.com/Mragankk/sdcore-nwdaf/logger"
-	"github.com/Mragankk/sdcore-nwdaf/observation"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/clock"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/logger"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/observation"
 )
 
 // Provenance constants of every measurement this package makes.

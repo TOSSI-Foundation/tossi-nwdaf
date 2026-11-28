@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/store"
-	"github.com/Mragankk/sdcore-nwdaf/internal/store/storetest"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store/storetest"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	mongodriver "go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"

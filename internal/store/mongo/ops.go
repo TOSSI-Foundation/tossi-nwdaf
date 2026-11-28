@@ -10,7 +10,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/store"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
 	mongodriver "go.mongodb.org/mongo-driver/v2/mongo"
 )
 

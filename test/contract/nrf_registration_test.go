@@ -9,10 +9,10 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/Mragankk/sdcore-nwdaf/consumer"
-	"github.com/Mragankk/sdcore-nwdaf/factory"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/test/spec"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/consumer"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/factory"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/test/spec"
 )
 
 const schemeHTTPS = "https"

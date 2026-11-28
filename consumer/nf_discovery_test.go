@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/client"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/interop"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/client"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/interop"
 )
 
 // TestServiceAPIRootIsStable: nfServiceList is a map; with two entries for the same

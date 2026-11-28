@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/factory"
-	"github.com/Mragankk/sdcore-nwdaf/service"
-	"github.com/Mragankk/sdcore-nwdaf/test/fakenrf"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/factory"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/service"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/test/fakenrf"
 )
 
 // The tests in this file run the whole NWDAF runtime against the in-process FAKE NRF

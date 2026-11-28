@@ -17,10 +17,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/features"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/problem"
-	"github.com/Mragankk/sdcore-nwdaf/logger"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/features"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/problem"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/logger"
 )
 
 // ReasonEventNotSupported is the invalidParams reason for an analytics event this NWDAF

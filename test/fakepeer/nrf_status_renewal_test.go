@@ -13,13 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/consumer"
-	nfctx "github.com/Mragankk/sdcore-nwdaf/context"
-	"github.com/Mragankk/sdcore-nwdaf/internal/clock"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/client"
-	"github.com/Mragankk/sdcore-nwdaf/nfstatus"
-	"github.com/Mragankk/sdcore-nwdaf/test/fakenrf"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/consumer"
+	nfctx "github.com/TOSSI-Foundation/tossi-nwdaf/context"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/clock"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/client"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/nfstatus"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/test/fakenrf"
 )
 
 // TestSubscriptionRetryAndRenewal: a failed NFStatusSubscribe is retried after

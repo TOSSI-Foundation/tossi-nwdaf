@@ -127,7 +127,7 @@ formatters:
       simplify: true
     goimports:
       local-prefixes:
-        - github.com/Mragankk/sdcore-nwdaf
+        - github.com/TOSSI-Foundation/tossi-nwdaf
         - github.com/omec-project
   exclusions:
     generated: lax

@@ -12,8 +12,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/problem"
-	"github.com/Mragankk/sdcore-nwdaf/internal/store"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/problem"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
 )
 
 // TestNotifyDecodesPerKind: Notify decodes with the kind's own notification type. A body that is

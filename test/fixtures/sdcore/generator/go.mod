@@ -1,4 +1,4 @@
-module github.com/Mragankk/sdcore-nwdaf/test/fixtures/sdcore/generator
+module github.com/TOSSI-Foundation/tossi-nwdaf/test/fixtures/sdcore/generator
 
 go 1.26.0
 

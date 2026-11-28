@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/store"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
 )
 
 func TestWithClientOptions(t *testing.T) {

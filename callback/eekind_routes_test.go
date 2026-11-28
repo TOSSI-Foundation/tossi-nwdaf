@@ -8,8 +8,8 @@ package callback
 import (
 	"testing"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/eekind"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/eekind"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 	"github.com/gin-gonic/gin"
 )
 

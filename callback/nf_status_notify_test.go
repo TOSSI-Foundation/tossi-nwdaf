@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 	"github.com/gin-gonic/gin"
 )
 

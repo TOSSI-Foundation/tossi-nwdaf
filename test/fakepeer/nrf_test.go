@@ -24,14 +24,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/consumer"
-	"github.com/Mragankk/sdcore-nwdaf/factory"
-	"github.com/Mragankk/sdcore-nwdaf/internal/clock"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/client"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/interop"
-	"github.com/Mragankk/sdcore-nwdaf/nfregistration"
-	"github.com/Mragankk/sdcore-nwdaf/test/fakenrf"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/consumer"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/factory"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/clock"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/client"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/interop"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/nfregistration"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/test/fakenrf"
 )
 
 const amfID = "8f2b9c1e-7d3a-4e5f-9a0b-1c2d3e4f5a6b"

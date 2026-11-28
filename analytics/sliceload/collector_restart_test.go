@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	nfctx "github.com/Mragankk/sdcore-nwdaf/context"
+	nfctx "github.com/TOSSI-Foundation/tossi-nwdaf/context"
 )
 
 // The instance IDs of the SMF at smf1 before and after its restart.

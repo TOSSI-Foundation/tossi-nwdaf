@@ -21,13 +21,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/consumer"
-	nfctx "github.com/Mragankk/sdcore-nwdaf/context"
-	"github.com/Mragankk/sdcore-nwdaf/internal/clock"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/client"
-	"github.com/Mragankk/sdcore-nwdaf/internal/store"
-	"github.com/Mragankk/sdcore-nwdaf/internal/store/memory"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/consumer"
+	nfctx "github.com/TOSSI-Foundation/tossi-nwdaf/context"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/clock"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/client"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store/memory"
 )
 
 const (

@@ -22,7 +22,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/factory"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/factory"
 	"go.yaml.in/yaml/v4"
 )
 

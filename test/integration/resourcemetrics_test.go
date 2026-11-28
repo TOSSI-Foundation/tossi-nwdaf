@@ -20,8 +20,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/factory"
-	"github.com/Mragankk/sdcore-nwdaf/observation"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/factory"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/observation"
 )
 
 // fakeMetricsAPI serves metrics.k8s.io PodMetrics for namespace aether-5gc over TLS, dated

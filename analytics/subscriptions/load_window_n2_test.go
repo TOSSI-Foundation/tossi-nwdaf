@@ -14,7 +14,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 )
 
 // TestBeforeLoadIsUnavailable: a restarted manager that has not loaded the store answers PUT and

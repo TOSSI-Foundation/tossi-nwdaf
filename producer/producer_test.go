@@ -12,9 +12,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Mragankk/sdcore-nwdaf/analytics"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/problem"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/problem"
 )
 
 const notifURI = `"notificationURI": "http://consumer.example.org/notify"`

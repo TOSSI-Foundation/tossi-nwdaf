@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/test/fakenrf"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/test/fakenrf"
 )
 
 // subscriptionRequests returns the requests to the NFStatusSubscribe / NFStatusUnsubscribe

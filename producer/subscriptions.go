@@ -8,7 +8,7 @@ package producer
 import (
 	"context"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 )
 
 // Subscriptions keeps the Nnwdaf_EventsSubscription subscriptions of the engines' events

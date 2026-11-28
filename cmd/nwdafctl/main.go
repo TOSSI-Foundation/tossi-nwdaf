@@ -12,7 +12,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/ctl"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/ctl"
 )
 
 func main() {

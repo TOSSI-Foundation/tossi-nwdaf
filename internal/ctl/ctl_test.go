@@ -25,11 +25,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/analytics"
-	"github.com/Mragankk/sdcore-nwdaf/analyticsinfo"
-	"github.com/Mragankk/sdcore-nwdaf/eventssubscription"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi"
-	"github.com/Mragankk/sdcore-nwdaf/producer"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/analyticsinfo"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/eventssubscription"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/producer"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files")

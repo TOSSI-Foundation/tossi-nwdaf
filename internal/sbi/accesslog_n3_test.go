@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Mragankk/sdcore-nwdaf/logger"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/logger"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 )

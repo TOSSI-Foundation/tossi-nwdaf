@@ -9,8 +9,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/client"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/client"
 )
 
 // PeerConsumer is the peer label of notifications in nwdaf_sbi_outbound_requests_total.

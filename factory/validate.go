@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/eekind"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/eekind"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 	utilLogger "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"github.com/google/uuid"
 	"go.uber.org/zap/zapcore"

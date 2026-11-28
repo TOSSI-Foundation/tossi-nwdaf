@@ -10,11 +10,11 @@ package callback
 import (
 	"net/http"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/interop"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/problem"
-	"github.com/Mragankk/sdcore-nwdaf/logger"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/interop"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/problem"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/logger"
 	"github.com/gin-gonic/gin"
 )
 

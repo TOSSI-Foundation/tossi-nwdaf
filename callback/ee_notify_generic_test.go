@@ -22,13 +22,13 @@ import (
 	"testing"
 	"time"
 
-	nfctx "github.com/Mragankk/sdcore-nwdaf/context"
-	"github.com/Mragankk/sdcore-nwdaf/datacollection"
-	"github.com/Mragankk/sdcore-nwdaf/internal/eekind"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi"
-	"github.com/Mragankk/sdcore-nwdaf/internal/store"
-	"github.com/Mragankk/sdcore-nwdaf/internal/store/memory"
+	nfctx "github.com/TOSSI-Foundation/tossi-nwdaf/context"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/datacollection"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/eekind"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store/memory"
 	"github.com/gin-gonic/gin"
 )
 

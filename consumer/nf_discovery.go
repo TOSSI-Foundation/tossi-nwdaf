@@ -21,10 +21,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/eekind"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/client"
-	"github.com/Mragankk/sdcore-nwdaf/internal/sbi/interop"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/eekind"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/client"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/interop"
 )
 
 // EventExposureService is the Event Exposure service the NWDAF consumes from each producer

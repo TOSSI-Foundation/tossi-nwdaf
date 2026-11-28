@@ -10,8 +10,8 @@ import (
 	"net/url"
 	"strings"
 
-	nfctx "github.com/Mragankk/sdcore-nwdaf/context"
-	"github.com/Mragankk/sdcore-nwdaf/observation"
+	nfctx "github.com/TOSSI-Foundation/tossi-nwdaf/context"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/observation"
 )
 
 // Workload maps the pods of one NF Deployment to an NF type. In the SD-Core chart every

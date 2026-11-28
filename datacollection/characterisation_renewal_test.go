@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/store"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
 )
 
 // advanceTo lets the loop run until the clock reaches at, one sleep at a time.

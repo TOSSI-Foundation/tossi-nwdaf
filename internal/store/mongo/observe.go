@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/store"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
 )
 
 // Observer receives the store's metrics: nwdaf_mongodb_up,

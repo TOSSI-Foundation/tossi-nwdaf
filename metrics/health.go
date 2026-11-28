@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/logger"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/logger"
 )
 
 // Check reports whether one condition holds, and why not when it does not.

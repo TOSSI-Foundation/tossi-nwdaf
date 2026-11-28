@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	nfctx "github.com/Mragankk/sdcore-nwdaf/context"
-	"github.com/Mragankk/sdcore-nwdaf/internal/clock"
-	"github.com/Mragankk/sdcore-nwdaf/observation"
+	nfctx "github.com/TOSSI-Foundation/tossi-nwdaf/context"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/clock"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/observation"
 )
 
 var t0 = time.Date(2026, 10, 24, 8, 18, 20, 0, time.UTC) // 9 s after the fixture's AMF timestamp

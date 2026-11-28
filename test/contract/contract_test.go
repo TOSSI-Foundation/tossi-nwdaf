@@ -25,9 +25,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/hand"
-	"github.com/Mragankk/sdcore-nwdaf/test/spec"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/hand"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/test/spec"
 	"github.com/getkin/kin-openapi/openapi3"
 )
 

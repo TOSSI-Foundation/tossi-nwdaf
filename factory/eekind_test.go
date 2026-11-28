@@ -9,7 +9,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/eekind"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/eekind"
 )
 
 // TestDefaultCollectedTypesAreProducerKinds: the defaults of nrf.statusSubscriptionNfTypes and

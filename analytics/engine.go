@@ -12,8 +12,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
-	"github.com/Mragankk/sdcore-nwdaf/observation"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/observation"
 )
 
 // The engines compute statistics only, on demand from the collected data. An engine never

@@ -8,8 +8,8 @@ package memory
 import (
 	"testing"
 
-	"github.com/Mragankk/sdcore-nwdaf/internal/store"
-	"github.com/Mragankk/sdcore-nwdaf/internal/store/storetest"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store/storetest"
 )
 
 func TestContract(t *testing.T) {

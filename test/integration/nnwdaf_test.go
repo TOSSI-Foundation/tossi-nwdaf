@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Mragankk/sdcore-nwdaf/factory"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/factory"
 )
 
 // TestRuntimeServesNnwdaf: the running NWDAF mounts the Nnwdaf services of

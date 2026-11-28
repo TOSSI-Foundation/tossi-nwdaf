@@ -1,4 +1,4 @@
-module github.com/Mragankk/sdcore-nwdaf
+module github.com/TOSSI-Foundation/tossi-nwdaf
 
 go 1.26.0
 

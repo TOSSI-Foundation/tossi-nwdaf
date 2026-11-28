@@ -9,7 +9,7 @@
 // engines (engine.go).
 package analytics
 
-import "github.com/Mragankk/sdcore-nwdaf/internal/models/gen"
+import "github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 
 // Registry tells the Nnwdaf services which analytics this NWDAF provides.
 type Registry interface {

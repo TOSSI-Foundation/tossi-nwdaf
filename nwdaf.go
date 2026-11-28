@@ -15,8 +15,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/Mragankk/sdcore-nwdaf/logger"
-	"github.com/Mragankk/sdcore-nwdaf/service"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/logger"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/service"
 	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"github.com/urfave/cli/v3"
 )
