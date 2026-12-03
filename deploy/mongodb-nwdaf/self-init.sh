@@ -1,5 +1,6 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
 # SPDX-License-Identifier: Apache-2.0
 #
 # Self-initialising entrypoint of the dedicated NWDAF MongoDB. It replaces "mongod started

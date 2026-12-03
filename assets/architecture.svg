@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited -->
+<!-- SPDX-FileCopyrightText: 2026 TOSSI Foundation -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- Source of assets/architecture.png: rsvg-convert -w 1920 -o assets/architecture.png assets/architecture.svg -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1310" viewBox="0 0 1920 1310" font-family="DejaVu Sans, sans-serif">

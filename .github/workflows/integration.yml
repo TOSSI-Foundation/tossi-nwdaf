@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
 # SPDX-License-Identifier: Apache-2.0
 #
 # Compose suite: `make compose-test` on test/compose/compose.yaml, with the real TossiCore NRF

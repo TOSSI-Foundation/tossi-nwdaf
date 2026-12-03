@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
 # SPDX-License-Identifier: Apache-2.0
 #
 # Compose suite: a single-node MongoDB replica set, the real TossiCore NRF (rel-3.1.2, by

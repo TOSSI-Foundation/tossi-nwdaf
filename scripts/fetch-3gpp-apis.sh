@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
 # SPDX-License-Identifier: Apache-2.0
 #
 # Fetches the pinned 3GPP Rel-18 OpenAPI files into api/3gpp/rel-18/yaml/ (git-ignored).
