@@ -1,4 +1,4 @@
-SD-Core NWDAF
+TOSSI Core NWDAF
 Copyright 2026 coRAN LABS Private Limited
 Copyright 2026 TOSSI Foundation
 
