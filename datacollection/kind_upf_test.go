@@ -245,3 +245,28 @@ func TestTrafficVolumeBytes(t *testing.T) {
 		}
 	}
 }
+
+// TestUPFPeakRates: throughputStatisticsMeasurement's peak bit rates reach the sink as bit/s;
+// a malformed BitRate refuses the notification; reports without it carry no peak.
+func TestUPFPeakRates(t *testing.T) {
+	item := func(ul, dl string) gen.NotificationItem {
+		var it gen.NotificationItem
+		raw := `{"eventType":"` + evUsage + `","timeStamp":"2026-10-19T12:00:30Z","userDataUsageMeasurements":[{` +
+			`"throughputStatisticsMeasurement":{"ulPeakThroughput":"` + ul + `","dlPeakThroughPut":"` + dl + `"}}]}`
+		if err := json.Unmarshal([]byte(raw), &it); err != nil {
+			t.Fatal(err)
+		}
+		return it
+	}
+	u, err := itemUsage(item("32.000 Kbps", "1.5 Mbps"))
+	if err != nil || !u.Peak || u.ULPeakBps != 32_000 || u.DLPeakBps != 1_500_000 {
+		t.Errorf("peaks %+v, %v", u, err)
+	}
+	if _, err = itemUsage(item("32 kbps", "1 bps")); err == nil {
+		t.Error("lower-case unit accepted")
+	}
+	plain, err := itemUsage(gen.NotificationItem{EventType: gen.USERDATAUSAGEMEASURES})
+	if err != nil || plain.Peak {
+		t.Errorf("no statistics: %+v, %v", plain, err)
+	}
+}

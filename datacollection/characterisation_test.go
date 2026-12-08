@@ -5,17 +5,14 @@
 
 package datacollection
 
-// Characterisation tests for all-NF stage 2 (the producer-kind registry): what the manager
-// does today for the AMF and SMF kinds, as seen from outside, pinned before the refactor so
-// that it can be shown not to change. Against the fakeProducer test double; not evidence of
-// interoperability with the TossiCore AMF or SMF.
+// Characterisation tests of the producer-kind registry: what the manager does for the AMF and
+// SMF kinds, as seen from outside, pinned so that any change of that behaviour is detected.
+// Against the fakeProducer test double; they do not show interoperability with the TossiCore AMF
+// or SMF.
 //
 // What is compared, and how:
 //   - requests: method, path, Content-Type, Accept, and the body as decoded JSON (attribute
 //     order and spacing are not part of the contract);
-//   - stored notifications: the body byte for byte (it is kept exactly as received, and its ID
-//     is derived from it), the other fields by value, looked up by ID (never by list order:
-//     notifications received in the same millisecond list in ID order);
 //   - metrics: maps from series to value, with no exposition order;
 //   - answers to notifications: the whole ProblemDetails, as decoded JSON.
 
@@ -344,11 +341,11 @@ func notification[V any](t *testing.T, raw string) V {
 }
 
 // TestCharacteriseNotificationAccounting: what is answered and counted for AMF and SMF
-// notifications and the AMF's immediate reports. Since D-ALL-7 P1 (2026-10-30) nothing of them is
-// stored: the stored-record checks of stage 2 are gone, and the result "stored" is "accepted".
+// notifications and the AMF's immediate reports. Nothing of them is stored (privacy rule: no raw
+// UE-level payload at rest); a notification taken in is counted with the result "accepted".
 func TestCharacteriseNotificationAccounting(t *testing.T) {
 	h := start(t, setup{
-		amfMode: modeTossiCore, smfMode: modeSpec, amfEnabled: true, smfEnabled: true,
+		amfMode: modeSDCore, smfMode: modeSpec, amfEnabled: true, smfEnabled: true,
 		before: func(h *harness) {
 			h.smf.smfFeatures = "30024"
 			h.amf.reports = []gen.AmfEventReport{{
@@ -442,7 +439,7 @@ func TestCharacteriseNotificationAccounting(t *testing.T) {
 // TestCharacteriseGauges: nwdaf_ee_subscriptions is set for every kind and every state, also
 // for a kind that is not enabled.
 func TestCharacteriseGauges(t *testing.T) {
-	h := start(t, setup{amfMode: modeTossiCore, amfEnabled: true})
+	h := start(t, setup{amfMode: modeSDCore, amfEnabled: true})
 	h.eventually("ACTIVE", func() bool { return h.state(store.KindAMFEventExposure) == store.StateActive })
 	want := map[string]int{}
 	for _, k := range []string{"AMF_EE", "SMF_EE", "UPF_EE"} {
@@ -489,7 +486,7 @@ func series(t *testing.T, m *metrics.Metrics, prefixes ...string) map[string]flo
 func TestCharacteriseMetricSeries(t *testing.T) {
 	reg := metrics.New("test")
 	h := start(t, setup{
-		amfMode: modeTossiCore, smfMode: modeTossiCore, amfEnabled: true, smfEnabled: true,
+		amfMode: modeSDCore, smfMode: modeSDCore, amfEnabled: true, smfEnabled: true,
 		opts: func(o *Options) { o.Recorder = reg },
 		before: func(h *harness) {
 			h.amf.reports = []gen.AmfEventReport{{

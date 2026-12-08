@@ -115,7 +115,8 @@ func TestNotices(t *testing.T) {
 		{"SMF: reports carry no states", smfNotice(gen.NsmfEventExposureNotification{NotifId: "c1", EventNotifs: []gen.NsmfEventNotification{
 			{Event: gen.SmfEventPDUSESEST, TimeStamp: ts}, {Event: "SOMETHING_NEW"},
 		}}), notice{corrID: &corr, corrIDPointer: "/notifId", reports: []report{
-			{event: string(gen.SmfEventPDUSESEST), at: ts}, {event: "SOMETHING_NEW"},
+			// Every PDU_SES_EST carries its identity for the sink, here empty (it withholds the window).
+			{event: string(gen.SmfEventPDUSESEST), at: ts, session: &sessionReport{}}, {event: "SOMETHING_NEW"},
 		}}},
 	}
 	for _, tc := range cases {

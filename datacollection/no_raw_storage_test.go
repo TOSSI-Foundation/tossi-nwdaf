@@ -5,9 +5,10 @@
 
 package datacollection
 
-// D-ALL-7 = P1 (owner decision, 2026-10-30): raw UE-level notification payloads have zero-day
-// retention at rest. A notification or immediate report is processed in memory (subscription
-// check, decode, counting) and not persisted; nothing the NWDAF stores holds a UE identity.
+// Privacy rule (aggregates only, no UE identifier): raw UE-level notification payloads have
+// zero-day retention at rest. A notification or immediate report is processed in memory
+// (subscription check, decode, counting) and not persisted; nothing the NWDAF stores holds a UE
+// identity.
 
 import (
 	"context"
@@ -31,7 +32,7 @@ func TestNotificationsNotPersisted(t *testing.T) {
 		t.Error("the store still has a raw-notification collection (Notifications)")
 	}
 	h := start(t, setup{
-		amfMode: modeTossiCore, smfMode: modeTossiCore, amfEnabled: true,
+		amfMode: modeSDCore, smfMode: modeSDCore, amfEnabled: true,
 		before: func(h *harness) {
 			h.amf.reports = []gen.AmfEventReport{{
 				Type: evRegistration, State: gen.AmfEventState{Active: true}, TimeStamp: t0, AnyUe: ptr(true),

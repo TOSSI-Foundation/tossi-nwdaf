@@ -6,7 +6,7 @@
 package datacollection
 
 // Event Exposure notifications and immediate reports. They are processed in memory: checked,
-// decoded into event types and states, and counted. Nothing of them is stored (D-ALL-7 P1:
+// decoded into event types and states, and counted. Nothing of them is stored (privacy rule:
 // zero-day retention of raw UE-level payloads at rest); the decoded identities are discarded.
 
 import (
@@ -46,12 +46,34 @@ type report struct {
 	// states are the UE states per access type the report carries; empty when it carries none
 	// (today only the AMF's rmInfoList and cmInfoList, amfStates).
 	states []accessState
-	// slice and ues are the S-NSSAI area and numberOfUes of an AMF UES_IN_AREA_REPORT; nil
-	// otherwise.
+	// slice (or tai) and ues are the S-NSSAI area (or the one-TAI tracking area list) and
+	// numberOfUes of an AMF UES_IN_AREA_REPORT; nil otherwise.
 	slice *gen.Snssai
+	tai   *gen.Tai
 	ues   *int
 	// usage is the session usage of a UPF USER_DATA_USAGE_MEASURES report; nil otherwise.
 	usage *Usage
+	// cell is the UE's TAI and cell of an AMF LOCATION_REPORT, with the SUPI, which is handed to
+	// the UeCells sink (ueprivate: replaced there by a per-window pseudonym) and to nothing else:
+	// it is never stored, logged or counted. nil otherwise.
+	cell *cellReport
+	// session is the identity of an SMF PDU_SES_EST report (a successful establishment):
+	// transient like cell, handed to Options.UeSessions only.
+	session *sessionReport
+}
+
+// sessionReport is one PDU_SES_EST as reported: SUPI (pseudonymised at once by the sink), DNN and
+// PDU session ID, each "" or nil when the report lacks it (the sink then withholds the window).
+type sessionReport struct {
+	supi, dnn string
+	pduSeID   *int
+}
+
+// cellReport is the location of one LOCATION_REPORT: transient, see report.cell.
+type cellReport struct {
+	supi string
+	tai  gen.Tai
+	cell string
 }
 
 // accessState is a UE state of one access type (TS 29.571 AccessType), the dimension of
@@ -139,7 +161,7 @@ func (m *Manager) notification(ctx context.Context, kind store.Kind, corrID stri
 		if producer, known, err = m.storedSubscription(ctx, kind, corrID); err != nil {
 			// Not known to be unknown: a 404 would end a subscription recovery may keep.
 			m.observeNotification(kind, resultStoreError)
-			logger.EeLog.Warnw("Data subscription lookup before recovery failed", "kind", kind, "corr_id", corrID, "error", err)
+			logger.EeLog.Warnf("store: look up %s subscription %s before recovery: %v", kind, corrID, err)
 			return problem.New(http.StatusInternalServerError, problem.SystemFailure, "")
 		}
 	}
@@ -195,17 +217,18 @@ func (m *Manager) acceptImmediate(e *entry, im *immediate) {
 func (m *Manager) accept(ctx context.Context, kind store.Kind, corrID, producer, source string, raw []byte, reports []report) {
 	now := m.opts.Clock.Now()
 	first := true
-	if digest, err := store.NotificationID(kind, corrID, producer, raw); err == nil {
-		first = m.recent.first(digest, now)
+	if input, err := store.NotificationIDInput(kind, corrID, producer, raw); err == nil {
+		first = m.recent.first(input, now)
+		clear(input) // the canonical body (the SUPI in it included) is not kept
 	} else {
-		logger.EeLog.Debugw("Notification for: no digest; counted without the duplicate check", "kind", kind, "corr_id", corrID, "error", err)
+		logger.EeLog.Debugf("%s notification for %s: not canonical JSON; counted without the duplicate check", kind, corrID)
 	}
 	subscribed := m.subscribedEvents(kind)
 	unexpected := 0
 	for _, r := range reports {
 		if !slices.Contains(subscribed, r.event) {
 			unexpected++
-			logger.EeLog.Debugw("Report, which was not subscribed, accepted", "kind", kind, "event", r.event, "corr_id", corrID)
+			logger.EeLog.Debugf("%s report of event %s, which was not subscribed, accepted (%s)", kind, r.event, corrID)
 		}
 	}
 	if source == store.SourceNotify {
@@ -219,7 +242,7 @@ func (m *Manager) accept(ctx context.Context, kind store.Kind, corrID, producer,
 		}
 		sctx, cancel := context.WithTimeout(ctx, m.opts.OperationTimeout)
 		if err := m.opts.Store.Subscriptions().TouchNotification(sctx, corrID, now); err != nil {
-			logger.EeLog.Debugw("Store: touch", "corr_id", corrID, "error", err)
+			logger.EeLog.Debugf("store: touch %s: %v", corrID, err)
 		}
 		cancel()
 	}
@@ -228,8 +251,31 @@ func (m *Manager) accept(ctx context.Context, kind store.Kind, corrID, producer,
 	}
 	if first && m.opts.UesInArea != nil {
 		for _, r := range reports {
-			if r.slice != nil && r.ues != nil && slices.Contains(subscribed, r.event) {
+			if r.ues == nil || !slices.Contains(subscribed, r.event) {
+				continue
+			}
+			switch ta, ok := m.opts.UesInArea.(TASink); {
+			case r.slice != nil:
 				m.opts.UesInArea.ObserveUesInArea(producer, *r.slice, *r.ues, r.at)
+			case r.tai != nil && ok:
+				ta.ObserveUesInTA(producer, *r.tai, *r.ues, r.at)
+			}
+		}
+	}
+	if first && m.opts.UeCells != nil {
+		for _, r := range reports {
+			if r.cell != nil && slices.Contains(subscribed, r.event) {
+				m.opts.UeCells.ObserveCell(r.cell.supi, r.cell.tai, r.cell.cell)
+			}
+		}
+	}
+	if first && m.opts.UeSessions != nil {
+		for _, r := range reports {
+			if r.session != nil && slices.Contains(subscribed, r.event) {
+				m.opts.UeSessions.ObserveEstablishment(SessionEstablishment{
+					Subscription: corrID, Producer: producer, SUPI: r.session.supi, DNN: r.session.dnn,
+					PDUSessionID: r.session.pduSeID, At: r.at,
+				})
 			}
 		}
 	}

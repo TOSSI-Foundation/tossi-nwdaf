@@ -7,7 +7,7 @@ package datacollection
 
 // Logic tests of restart recovery, the store rules of the state machine and the state
 // transitions not covered in manager_test.go. Like those, they run against the fakeProducer
-// double and are not evidence of TossiCore behaviour.
+// double and do not show TossiCore behaviour.
 
 import (
 	"context"
@@ -27,6 +27,7 @@ import (
 	nfctx "github.com/TOSSI-Foundation/tossi-nwdaf/context"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/testids"
 )
 
 // Correlation IDs of the records a "previous run" left.
@@ -317,7 +318,7 @@ func TestRestartSMFNotKept(t *testing.T) {
 			r.NotifUri = "http://10.0.0.9:29520/nnwdaf-callback/v1/smf-events/old"
 		}},
 		{name: "not any UE", expiry: time.Hour, deletes: 1, edit: func(r *gen.NsmfEventExposure) {
-			supi := "imsi-001010000000001"
+			supi := testids.SUPI(1)
 			r.AnyUeInd, r.Supi = nil, &supi
 		}},
 	} {
@@ -381,7 +382,7 @@ func TestRestartSMFUnavailable(t *testing.T) {
 // TestRestartSMFNotImplemented: against the TossiCore SMF v4.3.3 (501 to everything) the GET does
 // not keep anything; the record is replaced and the new subscription is UNSUPPORTED.
 func TestRestartSMFNotImplemented(t *testing.T) {
-	h := start(t, setup{smfMode: modeTossiCore, smfEnabled: true, before: func(h *harness) {
+	h := start(t, setup{smfMode: modeSDCore, smfEnabled: true, before: func(h *harness) {
 		h.seed(store.Subscription{
 			CorrID: corrOld, Kind: store.KindSMFEventExposure, ProducerNfInstanceID: smfID, ProducerAPIRoot: h.smf.URL(),
 			State: store.StateActive, ResourceURI: h.smf.URL() + collSMF + "/1", Expiry: t0.Add(time.Hour),
@@ -744,7 +745,7 @@ func TestStoreDeleteFailedThenKeyTaken(t *testing.T) {
 // after retry.unsupportedRetry; RETRY_WAIT becomes GONE when the producer leaves.
 func TestTransitionsOnProducerChange(t *testing.T) {
 	t.Run("UNSUPPORTED", func(t *testing.T) {
-		h := start(t, setup{smfMode: modeTossiCore, smfEnabled: true})
+		h := start(t, setup{smfMode: modeSDCore, smfEnabled: true})
 		h.eventually("UNSUPPORTED", func() bool { return h.state(store.KindSMFEventExposure) == store.StateUnsupported })
 		spec := newFakeProducer(t, modeSpec)
 		h.inv.Upsert(nfctx.Producer{NfInstanceID: smfID, NfType: consumer.PeerSMF, APIRoot: spec.URL(), Source: nfctx.SourceNotification}, true)
@@ -1021,7 +1022,7 @@ func TestNotificationForGoneSubscription(t *testing.T) {
 	h.inv.Remove(amfID)
 	h.eventually("GONE", func() bool { return h.state(store.KindAMFEventExposure) == store.StateGone })
 	raw := `{"notifyCorrelationId":"` + corr + `","reportList":[{"type":"` + evRegistration + `","state":{"active":true},` +
-		`"timeStamp":"2026-10-19T12:00:05Z","anyUe":true,"supi":"imsi-001010000000002"}]}`
+		`"timeStamp":"2026-10-19T12:00:05Z","anyUe":true,"supi":"` + testids.SUPI(2) + `"}]}`
 	var n gen.AmfEventNotification
 	if err := json.Unmarshal([]byte(raw), &n); err != nil {
 		t.Fatal(err)

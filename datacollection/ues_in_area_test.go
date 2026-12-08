@@ -5,8 +5,9 @@
 
 package datacollection
 
-// Stage 4 (aggregate-only, D-ALL-7 P1): the numbers of UEs per slice in AMF UES_IN_AREA_REPORTs
-// for an S-NSSAI area reach the UesInArea sink; an AMF that leaves is forgotten.
+// Aggregates only (privacy rule: no UE identifier): the numbers of UEs per slice in AMF
+// UES_IN_AREA_REPORTs for an S-NSSAI area reach the UesInArea sink; an AMF that leaves is
+// forgotten.
 
 import (
 	"context"
@@ -51,7 +52,7 @@ func TestUesInAreaCounted(t *testing.T) {
 	area := []gen.AmfEventArea{{SNssai: &slice}}
 	sink := &uesSink{}
 	h := start(t, setup{
-		amfMode: modeTossiCore, amfEnabled: true,
+		amfMode: modeSDCore, amfEnabled: true,
 		opts: func(o *Options) {
 			o.UesInArea = sink
 			o.AMF.Events = append(o.AMF.Events, gen.AmfEvent{Type: gen.UESINAREAREPORT, ImmediateFlag: ptr(true), AreaList: &area})
@@ -78,5 +79,51 @@ func TestUesInAreaCounted(t *testing.T) {
 	}
 	if len(forgotten) != 1 || forgotten[0] != amfID {
 		t.Errorf("forgotten %q, want the AMF that left", forgotten)
+	}
+}
+
+// taSink also takes the counts per tracking area (TASink).
+type taSink struct {
+	uesSink
+	tas []string // "producer tac n"
+}
+
+func (s *taSink) ObserveUesInTA(producer string, tai gen.Tai, n int, _ time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tas = append(s.tas, producer+" "+tai.Tac+" "+string(rune('0'+n)))
+}
+
+// TestUesInTACounted: a UES_IN_AREA_REPORT for a tracking area list of one TAI reaches a TASink
+// with the AMF, the TAI and the number, not the per-slice method.
+func TestUesInTACounted(t *testing.T) {
+	tais := []gen.Tai{{PlmnId: gen.PlmnId{Mcc: "001", Mnc: "01"}, Tac: "000001"}}
+	area := []gen.AmfEventArea{{PresenceInfo: &gen.PresenceInfo{TrackingAreaList: &tais}}}
+	sink := &taSink{}
+	h := start(t, setup{
+		amfMode: modeSDCore, amfEnabled: true,
+		opts: func(o *Options) {
+			o.UesInArea = sink
+			o.AMF.Events = append(o.AMF.Events, gen.AmfEvent{Type: gen.UESINAREAREPORT, ImmediateFlag: ptr(true), AreaList: &area})
+		},
+		before: func(h *harness) {
+			h.amf.reports = []gen.AmfEventReport{{
+				Type: gen.UESINAREAREPORT, State: gen.AmfEventState{Active: true}, TimeStamp: t0, AnyUe: ptr(true),
+				NumberOfUes: ptr(4), AreaList: &area,
+			}}
+		},
+	})
+	h.eventually("AMF ACTIVE", func() bool { return h.state(store.KindAMFEventExposure) == store.StateActive })
+	corr := h.sub(store.KindAMFEventExposure).CorrID
+	raw := `{"notifyCorrelationId":"` + corr + `","reportList":[{"type":"UES_IN_AREA_REPORT","state":{"active":true},` +
+		`"timeStamp":"2026-10-19T12:00:05Z","anyUe":true,"numberOfUes":2,"areaList":[{"presenceInfo":{"trackingAreaList":` +
+		`[{"plmnId":{"mcc":"001","mnc":"01"},"tac":"000001"}]}}]}]}`
+	if pd := h.m.AmfNotification(context.Background(), corr, []byte(raw), notification[gen.AmfEventNotification](t, raw)); pd != nil {
+		t.Fatalf("notification: %+v", *pd)
+	}
+	sink.mu.Lock()
+	defer sink.mu.Unlock()
+	if want := []string{amfID + " 000001 4", amfID + " 000001 2"}; len(sink.tas) != 2 || sink.tas[0] != want[0] || sink.tas[1] != want[1] || len(sink.observed) != 0 {
+		t.Errorf("per TA %q (want %q), per slice %q", sink.tas, want, sink.observed)
 	}
 }

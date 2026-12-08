@@ -10,7 +10,7 @@ package datacollection
 // lifecycle (create, notifications, renewal, 404 at renewal, restart recovery with and without
 // read-back, GONE, removal after the GONE retention, unsubscribe at shutdown) for a kind the
 // manager has no code for. Logic level only: it says nothing about a real producer's API, and a
-// production kind needs more than this file (see docs/all-nf-stage2-design.md §5).
+// production kind needs more than this file.
 
 import (
 	"context"

@@ -5,11 +5,10 @@
 
 package datacollection
 
-// Characterisation of renewal failures for all-NF stage 2, written before the producer-kind
-// refactor and run against the code it replaces: a renewal answered 503 is retried after
-// retry.initial with the subscription left ACTIVE and its expiry unchanged; a renewal answered 404
-// subscribes again under the same correlation ID. Against the fakeProducer test double; logic
-// level only.
+// Characterisation of renewal failures, the same for every producer kind: a renewal answered 503
+// is retried after retry.initial with the subscription left ACTIVE and its expiry unchanged; a
+// renewal answered 404 subscribes again under the same correlation ID. Against the fakeProducer
+// test double; logic level only.
 
 import (
 	"net/http"

@@ -14,6 +14,7 @@ import (
 
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/testids"
 )
 
 // TestAMFReportStatesCounted: the UE states of stored AMF reports are
@@ -21,7 +22,7 @@ import (
 // notification (not stored again), an unknown subscription, an event that was not subscribed and
 // an SMF notification add nothing; a state outside the fixed set is counted as "other".
 func TestAMFReportStatesCounted(t *testing.T) {
-	h := start(t, setup{amfMode: modeTossiCore, amfEnabled: true})
+	h := start(t, setup{amfMode: modeSDCore, amfEnabled: true})
 	h.eventually("ACTIVE", func() bool { return h.state(store.KindAMFEventExposure) == store.StateActive })
 	s := h.sub(store.KindAMFEventExposure)
 	immediate := h.rec.get(h.rec.states) // the 201's immediate reports, counted with source immediate
@@ -36,7 +37,7 @@ func TestAMFReportStatesCounted(t *testing.T) {
 		t.Helper()
 		n++
 		raw := fmt.Sprintf(`{"notifyCorrelationId":%q,"reportList":[{"type":%q,"state":{"active":true},`+
-			`"timeStamp":"2026-10-25T12:00:%02dZ","anyUe":true,"supi":"imsi-001010000000002",%s}]}`, corr, typ, n, info)
+			`"timeStamp":"2026-10-25T12:00:%02dZ","anyUe":true,"supi":"`+testids.SUPI(2)+`",%s}]}`, corr, typ, n, info)
 		var x gen.AmfEventNotification
 		if err := json.Unmarshal([]byte(raw), &x); err != nil {
 			t.Fatal(err)

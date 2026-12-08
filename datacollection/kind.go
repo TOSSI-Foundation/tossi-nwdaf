@@ -56,6 +56,12 @@ type reader interface {
 	mismatch(f fetched, corrID, notifyURI string) string
 }
 
+// servedReader is implemented by a reader that can tell from a subscription read back which of
+// its events the producer will not report.
+type servedReader interface {
+	unservedOf(f fetched) (unserved []string, known bool)
+}
+
 // created is a successful create.
 type created struct {
 	uri, id string
@@ -65,6 +71,10 @@ type created struct {
 	// immediate holds the reports carried by the create response, to store as received; nil
 	// when there are none.
 	immediate *immediate
+	// unserved are the requested events the producer will not report (features not
+	// negotiated); servedKnown says the producer's features were known.
+	unserved    []string
+	servedKnown bool
 }
 
 // immediate is the reports of a create response (TS 23.288 §6.2.2.2 NOTE 3) and the response

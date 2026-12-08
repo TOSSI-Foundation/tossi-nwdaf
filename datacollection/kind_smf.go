@@ -9,7 +9,7 @@ package datacollection
 // with the later expiry; a subscription can be read back (GET), so restart recovery keeps one the
 // SMF still holds as this NWDAF would request it. Reports in the create response (ImmeRep, with
 // dataCollection.smf.immediateReport) are counted like the AMF's immediate reports, in memory only
-// (G-S2-1; D-ALL-7 P1).
+// (privacy rule: no raw UE-level payload at rest).
 
 import (
 	"context"
@@ -20,6 +20,7 @@ import (
 
 	"github.com/TOSSI-Foundation/tossi-nwdaf/consumer"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/eekind"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/features"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/interop"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
@@ -67,9 +68,13 @@ func (k *smfKind) subscribe(ctx context.Context, sub store.Subscription, notifyU
 		return body, created{}, err
 	}
 	if len(c.Unserved) > 0 {
-		logger.EeLog.Warnw("SMF did not negotiate some features: it will not report those events", "smf_instance", sub.ProducerNfInstanceID, "events", c.Unserved, "supported_features", c.Features)
+		logger.EeLog.Warnf("SMF %s did not negotiate the features of %v (supportedFeatures %q): it will not report them",
+			sub.ProducerNfInstanceID, c.Unserved, c.Features)
 	}
-	out := created{uri: c.URI, id: c.ID, expiry: c.Expiry, deviations: c.Deviations}
+	out := created{uri: c.URI, id: c.ID, expiry: c.Expiry, deviations: c.Deviations, servedKnown: true}
+	for _, ev := range c.Unserved {
+		out.unserved = append(out.unserved, string(ev))
+	}
 	var answer gen.NsmfEventExposure
 	if json.Unmarshal(c.Body, &answer) == nil && answer.EventNotifs != nil && len(*answer.EventNotifs) > 0 {
 		out.immediate = &immediate{body: c.Body, reports: smfReports(*answer.EventNotifs)}
@@ -144,7 +149,43 @@ func smfNotice(n gen.NsmfEventExposureNotification) notice {
 func smfReports(evs []gen.NsmfEventNotification) []report {
 	out := make([]report, 0, len(evs))
 	for _, ev := range evs {
-		out = append(out, report{event: string(ev.Event), at: ev.TimeStamp})
+		r := report{event: string(ev.Event), at: ev.TimeStamp}
+		if ev.Event == gen.SmfEventPDUSESEST {
+			// Every PDU_SES_EST, also one lacking a field: the sink cannot deduplicate it and
+			// withholds its window rather than miss it silently.
+			s := &sessionReport{pduSeID: ev.PduSeId}
+			if ev.Supi != nil {
+				s.supi = *ev.Supi
+			}
+			if ev.Dnn != nil {
+				s.dnn = *ev.Dnn
+			}
+			r.session = s
+		}
+		out = append(out, r)
 	}
 	return out
+}
+
+// unservedOf implements the optional servedReader: the events of a subscription read back that its
+// negotiated supportedFeatures do not cover, and whether the features could be read.
+func (k *smfKind) unservedOf(f fetched) ([]string, bool) {
+	got, ok := f.subscription.(gen.NsmfEventExposure)
+	if !ok {
+		return nil, false
+	}
+	var have features.Set
+	if got.SupportedFeatures != nil {
+		var err error
+		if have, err = features.Parse(*got.SupportedFeatures); err != nil {
+			return nil, false
+		}
+	}
+	var out []string
+	for _, es := range got.EventSubs {
+		if need := consumer.SmfEventFeatures(es.Event); len(need) > 0 && !slices.ContainsFunc(need, have.Has) {
+			out = append(out, string(es.Event))
+		}
+	}
+	return out, true
 }

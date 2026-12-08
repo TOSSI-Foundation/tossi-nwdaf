@@ -15,7 +15,7 @@
 //     GONE (the producer left the inventory; no DELETE, record kept 24 h);
 //   - renewal before expiry: AMF PATCH /options/expiry, SMF PUT; a 404 recreates;
 //   - immediate reports in the AMF's 201 and every notification processed in memory: checked,
-//     decoded and counted, never stored (D-ALL-7 P1: no raw UE-level payload at rest);
+//     decoded and counted, never stored (privacy rule: no raw UE-level payload at rest);
 //   - deletion of the subscriptions at shutdown (unsubscribeOnShutdown).
 //
 // The in-memory state is authoritative while the NWDAF runs; the store is a recovery aid
@@ -156,21 +156,81 @@ type Options struct {
 	// Tap, when set, is given every accepted notification and set of immediate reports, with the
 	// body as received, before the body is dropped. It is for the Event Exposure test harnesses
 	// (ee-interop), which check the producers' bodies against the 3GPP schemas; the runtime
-	// never sets it, and nothing it is given is stored by the NWDAF (D-ALL-7 P1).
+	// never sets it, and nothing it is given is stored by the NWDAF (privacy rule: aggregates only).
 	Tap func(kind store.Kind, corrID, source string, raw []byte)
-	// UesInArea, when set, receives the number of UEs per slice of each accepted AMF
-	// UES_IN_AREA_REPORT for an S-NSSAI area, and is told when an AMF leaves.
+	// UesInArea, when set, receives the number of UEs per slice (or per tracking area, TASink) of
+	// each accepted AMF UES_IN_AREA_REPORT, and is told when an AMF leaves.
 	UesInArea UesInAreaSink
 	// UserPlane, when set, receives the usage of each session report in accepted UPF
 	// USER_DATA_USAGE_MEASURES notifications (slice and counts, never the UE), and is told when a
 	// UPF leaves.
 	UserPlane UserPlaneSink
+	// UeCells, when set, receives the TAI and cell of each accepted AMF LOCATION_REPORT with the
+	// UE's SUPI (ueprivate.Windows, which replaces it at once by a per-window pseudonym).
+	// Nothing else receives the SUPI.
+	UeCells UeCellSink
+	// UeSessions, when set, receives the SUPI, DNN and timestamp of each accepted SMF PDU_SES_EST
+	// (ueprivate.Frequency, which replaces the SUPI at once by a per-window pseudonym: the limited
+	// TOO_FREQUENT_SERVICE_ACCESS). Nothing else receives the SUPI.
+	UeSessions UeSessionSink
+	// SMFCollection, when set, is told the completeness of SMF event collection (the release
+	// check of the limited TOO_FREQUENT_SERVICE_ACCESS): complete when at least one SMF is
+	// followed and every SMF subscription is ACTIVE or RENEWING, at each change; and, when an SMF
+	// instance appears or leaves (an SMF restart takes a new instance ID), an incomplete interval
+	// reaching SMFChangeLookback back, because the NWDAF learns of the change only later.
+	SMFCollection SMFCollectionSink
+	// SMFChangeLookback is that interval (default 5 min: NRF heartbeat expiry plus discovery). It
+	// is used for AMFCollection too.
+	SMFChangeLookback time.Duration
+	// AMFCollection, when set, is told the completeness of AMF event collection in the same way
+	// (the coverage of ABNORMAL_BEHAVIOUR ping-pong windows, ueprivate.Windows): complete when at
+	// least one AMF is followed and every AMF subscription is ACTIVE or RENEWING; an AMF instance
+	// appearing or leaving marks the SMFChangeLookback before it incomplete. It depends on the
+	// subscriptions only, never on the UEs reported.
+	AMFCollection CollectionSink
+}
+
+// CollectionSink receives the state of the collection of one NF type.
+type CollectionSink interface {
+	CollectionState(complete bool, at time.Time)
+	MarkIncomplete(from, to time.Time, reason string)
+}
+
+// SMFCollectionSink receives the SMF collection state (ueprivate.Frequency).
+type SMFCollectionSink = CollectionSink
+
+// defaultSMFChangeLookback: see Options.SMFChangeLookback.
+const defaultSMFChangeLookback = 5 * time.Minute
+
+// UeSessionSink receives the successful PDU session establishments of UEs (analytics/ueprivate).
+type UeSessionSink interface {
+	ObserveEstablishment(e SessionEstablishment)
+}
+
+// SessionEstablishment is one PDU_SES_EST with its identity: the subscription it came on
+// (notification correlation ID), the SMF's NF instance ID, and the event's SUPI, DNN, PDU session ID
+// and timestamp as reported ("" or nil when absent).
+type SessionEstablishment struct {
+	Subscription, Producer, SUPI, DNN string
+	PDUSessionID                      *int
+	At                                time.Time
+}
+
+// UeCellSink receives the 3GPP location of a UE (analytics/ueprivate through service).
+type UeCellSink interface {
+	ObserveCell(supi string, tai gen.Tai, cell string)
 }
 
 // UesInAreaSink receives the numbers of UEs per slice the AMFs report (uecount.Counter).
 type UesInAreaSink interface {
 	ObserveUesInArea(producer string, slice gen.Snssai, n int, at time.Time)
 	Forget(producer string)
+}
+
+// TASink is implemented by a UesInAreaSink that also takes the numbers of UEs per tracking area
+// (UES_IN_AREA_REPORT for a tracking area list of one TAI).
+type TASink interface {
+	ObserveUesInTA(producer string, tai gen.Tai, n int, at time.Time)
 }
 
 // Usage is the user-plane usage of one PDU session over one UPF reporting period, without the
@@ -180,6 +240,10 @@ type Usage struct {
 	Slice                                  *gen.Snssai
 	Start, At                              time.Time
 	ULBytes, DLBytes, ULPackets, DLPackets uint64
+	// Peak is set when the report carries throughputStatisticsMeasurement: the session's peak
+	// bit rates (bit/s) in the period.
+	Peak                 bool
+	ULPeakBps, DLPeakBps float64
 }
 
 // UserPlaneSink receives the session usage the UPFs report (upusage.Aggregator).
@@ -225,6 +289,10 @@ type entry struct {
 	// revUnknown: the stored revision may differ from sub.Rev (an update of unknown outcome,
 	// or a conflict); it is read back before the next write.
 	revUnknown bool
+	// unserved and servedKnown: the subscribed events the producer will not report, as learnt
+	// at create or read-back (SMF collection completeness needs PDU_SES_EST served).
+	unserved    []string
+	servedKnown bool
 }
 
 // Manager runs the southbound Event Exposure subscriptions.
@@ -408,9 +476,16 @@ func (m *Manager) Run(ctx context.Context) {
 	m.recoverStored(ctx)
 	m.reconcile(ctx)
 	m.processDue(ctx)
+	// timer is the armed wait; nil when it has to be computed again. A snapshot is a read and
+	// keeps the armed timer: re-arming on every read would leave the old timer behind and move
+	// the deadline (a steady stream of reads would postpone the store pass).
+	var timer <-chan time.Time
 	for {
-		wait := m.wait()
-		m.beat(wait)
+		if timer == nil {
+			wait := m.wait()
+			m.beat(wait)
+			timer = m.opts.Clock.After(wait)
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -420,14 +495,16 @@ func (m *Manager) Run(ctx context.Context) {
 		case c := <-m.changes:
 			m.apply(ctx, c)
 			m.processDue(ctx)
+			timer = nil
 			continue
 		case <-m.resync:
 			m.reconcile(ctx)
-		case <-m.opts.Clock.After(wait):
+		case <-timer:
 			m.storePass(ctx)
 			m.reconcile(ctx)
 		}
 		m.processDue(ctx)
+		timer = nil
 	}
 }
 
@@ -593,6 +670,82 @@ func (m *Manager) add(e *entry) {
 	m.byKey[e.sub.Key] = e
 	m.byCorr[e.sub.CorrID] = e
 	m.mu.Unlock()
+	if e.sub.Kind == store.KindSMFEventExposure {
+		m.smfInstanceChange()
+	}
+	if e.sub.Kind == store.KindAMFEventExposure {
+		m.amfInstanceChange()
+	}
+}
+
+// smfInstanceChange marks the recent past incomplete for SMF collection: an SMF instance appeared
+// or left, and the NWDAF sees that only after the fact.
+func (m *Manager) smfInstanceChange() {
+	if m.opts.SMFCollection == nil {
+		return
+	}
+	lookback := m.opts.SMFChangeLookback
+	if lookback <= 0 {
+		lookback = defaultSMFChangeLookback
+	}
+	now := m.opts.Clock.Now()
+	m.opts.SMFCollection.MarkIncomplete(now.Add(-lookback), now.Add(time.Second), "smf-restart")
+}
+
+// amfInstanceChange marks the recent past incomplete for AMF collection: an AMF instance appeared
+// or left, and the NWDAF sees that only after the fact.
+func (m *Manager) amfInstanceChange() {
+	if m.opts.AMFCollection == nil {
+		return
+	}
+	lookback := m.opts.SMFChangeLookback
+	if lookback <= 0 {
+		lookback = defaultSMFChangeLookback
+	}
+	now := m.opts.Clock.Now()
+	m.opts.AMFCollection.MarkIncomplete(now.Add(-lookback), now.Add(time.Second), "amf-change")
+}
+
+// reportAMFCollection tells AMFCollection the current completeness of AMF collection.
+func (m *Manager) reportAMFCollection() {
+	if m.opts.AMFCollection == nil {
+		return
+	}
+	n, active := 0, 0
+	m.mu.Lock()
+	for _, e := range m.byKey {
+		if e.sub.Kind != store.KindAMFEventExposure || e.sub.State == store.StateGone {
+			continue
+		}
+		n++
+		if e.sub.State == store.StateActive || e.sub.State == store.StateRenewing {
+			active++
+		}
+	}
+	m.mu.Unlock()
+	m.opts.AMFCollection.CollectionState(n > 0 && active == n, m.opts.Clock.Now())
+}
+
+// reportSMFCollection tells SMFCollection the current completeness of SMF collection.
+func (m *Manager) reportSMFCollection() {
+	if m.opts.SMFCollection == nil {
+		return
+	}
+	n, active := 0, 0
+	m.mu.Lock()
+	for _, e := range m.byKey {
+		if e.sub.Kind != store.KindSMFEventExposure || e.sub.State == store.StateGone {
+			continue
+		}
+		n++
+		// Active, and known to report PDU_SES_EST (the PduSessionStatus feature negotiated).
+		if (e.sub.State == store.StateActive || e.sub.State == store.StateRenewing) &&
+			e.servedKnown && !slices.Contains(e.unserved, string(gen.SmfEventPDUSESEST)) {
+			active++
+		}
+	}
+	m.mu.Unlock()
+	m.opts.SMFCollection.CollectionState(n > 0 && active == n, m.opts.Clock.Now())
 }
 
 // processDue acts on every entry whose time has come.
@@ -610,7 +763,7 @@ func (m *Manager) processDue(ctx context.Context) {
 		case store.StateActive:
 			if !now.Before(e.sub.Expiry) {
 				// Renewal did not succeed before expiry: the producer no longer has it.
-				logger.EeLog.Warnw("Data subscription expired before it could be renewed: subscribing again", "kind", e.sub.Kind, "corr_id", e.sub.CorrID)
+				logger.EeLog.Warnf("%s subscription %s expired before it could be renewed; subscribing again", e.sub.Kind, e.sub.CorrID)
 				// The producer may still hold it (a renewal it applied but answered wrongly, or
 				// clocks apart): deleted first, best effort, so the new one is not a second.
 				err := m.unsubscribeAt(ctx, e)
@@ -668,6 +821,7 @@ func (m *Manager) subscribe(ctx context.Context, e *entry) {
 	}
 	if err == nil {
 		uri, id, expiry, devs = c.uri, c.id, c.expiry, c.deviations
+		e.unserved, e.servedKnown = c.unserved, c.servedKnown
 		if c.immediate != nil {
 			m.acceptImmediate(e, c.immediate)
 		}
@@ -699,7 +853,8 @@ func (m *Manager) subscribe(ctx context.Context, e *entry) {
 		e.sub.Expiry, e.sub.FailureCount, e.sub.LastError, e.sub.NextAttemptAt = expiry, 0, "", time.Time{}
 		e.activatedAt, e.nextRenewAt, e.renewFails = now, time.Time{}, 0
 		m.observeAttempt(e.sub.Kind, "success")
-		logger.EeLog.Infow("Data subscription active", "kind", e.sub.Kind, "corr_id", e.sub.CorrID, "producer_type", peer, "producer", e.sub.ProducerNfInstanceID, "uri", uri, "expiry", expiry)
+		logger.EeLog.Infof("%s subscription %s at %s %s is ACTIVE: %s (expiry %v)",
+			e.sub.Kind, e.sub.CorrID, peer, e.sub.ProducerNfInstanceID, uri, expiry)
 		m.persist(ctx, e)
 		return
 	}
@@ -709,7 +864,8 @@ func (m *Manager) subscribe(ctx context.Context, e *entry) {
 		e.sub.FailureCount++
 		e.sub.State, e.sub.NextAttemptAt = store.StateRetryWait, now.Add(m.opts.Jitter(m.backoff(e.sub.FailureCount)))
 		m.observeAttempt(e.sub.Kind, "retryable")
-		logger.EeLog.Warnw("Data subscription failed, retrying", "kind", e.sub.Kind, "producer_type", peer, "producer", e.sub.ProducerNfInstanceID, "retry_at", e.sub.NextAttemptAt.Format(time.RFC3339), "error", err)
+		logger.EeLog.Warnf("%s subscription at %s %s failed, retrying at %s: %v",
+			e.sub.Kind, peer, e.sub.ProducerNfInstanceID, e.sub.NextAttemptAt.Format(time.RFC3339), err)
 		if outcomeUnknown(err) || orphanHeld {
 			m.rotateCorrID(ctx, e)
 			return
@@ -719,14 +875,16 @@ func (m *Manager) subscribe(ctx context.Context, e *entry) {
 		e.sub.State, e.sub.NextAttemptAt = store.StateUnsupported, now.Add(m.opts.RetryUnsupported)
 		m.observeAttempt(e.sub.Kind, "unsupported")
 		// One line per attempt, every retry.unsupportedRetry: no log flood.
-		logger.EeLog.Infow("Producer does not support the data subscription", "producer_type", peer, "producer", e.sub.ProducerNfInstanceID, "error", err, "retry_in", m.opts.RetryUnsupported)
+		logger.EeLog.Infof("%s %s does not support the subscription (%v); next attempt in %s",
+			peer, e.sub.ProducerNfInstanceID, err, m.opts.RetryUnsupported)
 	default:
 		e.sub.FailureCount++
 		// A producer that refused the subscription is tried again after retry.unsupportedRetry,
 		// with one log line per attempt.
 		e.sub.State, e.sub.NextAttemptAt = store.StateRejected, now.Add(m.opts.RetryUnsupported)
 		m.observeAttempt(e.sub.Kind, "rejected")
-		logger.EeLog.Warnw("Data subscription rejected by the producer: next attempt later, or when the producer changes", "kind", e.sub.Kind, "producer_type", peer, "producer", e.sub.ProducerNfInstanceID, "retry_in", m.opts.RetryUnsupported, "error", err)
+		logger.EeLog.Warnf("%s subscription rejected by %s %s; next attempt in %s, or when the producer changes: %v",
+			e.sub.Kind, peer, e.sub.ProducerNfInstanceID, m.opts.RetryUnsupported, err)
 	}
 	m.persist(ctx, e)
 }
@@ -752,7 +910,8 @@ func (m *Manager) addressHeld(ctx context.Context, e *entry) *entry {
 			cancel()
 			interop.Record(m.opts.Recorder, peer, append(got.deviations, deviationsOf(err)...))
 			if isNotFound(err) {
-				logger.EeLog.Infow("Old data subscription gone: its address is free for the new producer", "producer_type", peer, "corr_id", o.sub.CorrID, "producer", o.sub.ProducerNfInstanceID, "api_root", o.sub.ProducerAPIRoot, "new_producer", e.sub.ProducerNfInstanceID)
+				logger.EeLog.Infof("%s subscription %s of %s is gone at %s; the address is free for %s",
+					peer, o.sub.CorrID, o.sub.ProducerNfInstanceID, o.sub.ProducerAPIRoot, e.sub.ProducerNfInstanceID)
 				m.resetPending(ctx, o, "the "+peer+" no longer holds it ("+err.Error()+")")
 				m.deferTo(o, e)
 				continue
@@ -771,7 +930,8 @@ func (m *Manager) deferTo(e, holder *entry) {
 	e.sub.NextAttemptAt = now.Add(m.opts.Jitter(m.backoff(e.sub.FailureCount)))
 	e.sub.LastError = fmt.Sprintf("%s %s at the same address holds the subscription (%s)",
 		holder.sub.ProducerNfType, holder.sub.ProducerNfInstanceID, holder.sub.CorrID)
-	logger.EeLog.Infow("Data subscription deferred to the producer that holds the address", "kind", e.sub.Kind, "producer_type", e.sub.ProducerNfType, "producer", e.sub.ProducerNfInstanceID, "holder", holder.sub.ProducerNfInstanceID, "retry_at", e.sub.NextAttemptAt.Format(time.RFC3339))
+	logger.EeLog.Infof("%s subscription for %s %s deferred to %s; next attempt at %s", e.sub.Kind, e.sub.ProducerNfType,
+		e.sub.ProducerNfInstanceID, holder.sub.ProducerNfInstanceID, e.sub.NextAttemptAt.Format(time.RFC3339))
 	e.dirty = true
 	m.updateGauge()
 }
@@ -807,7 +967,8 @@ func (m *Manager) rotateCorrID(ctx context.Context, e *entry) {
 	}
 	next.sub.State, next.sub.NextAttemptAt = old.State, old.NextAttemptAt
 	next.sub.FailureCount, next.sub.LastError = old.FailureCount, old.LastError
-	logger.EeLog.Warnw("Data subscription may exist at the producer without a known URI: retrying under a new ID", "kind", old.Kind, "corr_id", old.CorrID, "producer", old.ProducerNfInstanceID, "new_corr_id", next.sub.CorrID)
+	logger.EeLog.Warnf("%s subscription %s may exist at %s without a known URI; retrying as %s",
+		old.Kind, old.CorrID, old.ProducerNfInstanceID, next.sub.CorrID)
 	m.persist(ctx, next)
 }
 
@@ -862,7 +1023,7 @@ func (m *Manager) renew(ctx context.Context, e *entry) {
 	interop.Record(m.opts.Recorder, peer, devs)
 	if renewed.URI != "" {
 		// TS 29.500 §6.5.3.3 steps 5 and 6: the subscription moved for good.
-		logger.EeLog.Infow("Data subscription moved", "kind", e.sub.Kind, "corr_id", e.sub.CorrID, "from", e.sub.ResourceURI, "to", renewed.URI)
+		logger.EeLog.Infof("%s subscription %s moved from %s to %s", e.sub.Kind, e.sub.CorrID, e.sub.ResourceURI, renewed.URI)
 		e.sub.ResourceURI = renewed.URI
 	}
 	switch {
@@ -879,9 +1040,9 @@ func (m *Manager) renew(ctx context.Context, e *entry) {
 	case err == nil:
 		e.sub.State, e.sub.Expiry, e.sub.LastError = store.StateActive, expiry, ""
 		e.activatedAt, e.nextRenewAt, e.renewFails = now, time.Time{}, 0
-		logger.EeLog.Infow("Data subscription renewed", "kind", e.sub.Kind, "corr_id", e.sub.CorrID, "expiry", expiry)
+		logger.EeLog.Infof("%s subscription %s renewed until %v", e.sub.Kind, e.sub.CorrID, expiry)
 	case isNotFound(err):
-		logger.EeLog.Warnw("Data subscription gone at the producer: subscribing again", "kind", e.sub.Kind, "corr_id", e.sub.CorrID)
+		logger.EeLog.Warnf("%s subscription %s is gone at the producer; subscribing again", e.sub.Kind, e.sub.CorrID)
 		m.resetPending(ctx, e, err.Error())
 		m.subscribe(ctx, e)
 		return
@@ -892,7 +1053,8 @@ func (m *Manager) renew(ctx context.Context, e *entry) {
 		if e.nextRenewAt.After(e.sub.Expiry) {
 			e.nextRenewAt = e.sub.Expiry
 		}
-		logger.EeLog.Warnw("Data subscription renewal failed", "kind", e.sub.Kind, "corr_id", e.sub.CorrID, "retry_at", e.nextRenewAt.Format(time.RFC3339), "error", err)
+		logger.EeLog.Warnf("renewing %s subscription %s failed, next attempt at %s: %v",
+			e.sub.Kind, e.sub.CorrID, e.nextRenewAt.Format(time.RFC3339), err)
 	}
 	m.persist(ctx, e)
 }
@@ -921,7 +1083,7 @@ func (m *Manager) recreate(ctx context.Context, e *entry) {
 // still answers and may hold the subscription, which is deleted, and the entries waiting for the
 // address try again at once.
 func (m *Manager) markGone(ctx context.Context, e *entry) {
-	logger.EeLog.Infow("Producer left the inventory: its data subscription is gone", "producer_type", e.sub.ProducerNfType, "producer", e.sub.ProducerNfInstanceID, "corr_id", e.sub.CorrID)
+	logger.EeLog.Infof("%s %s left the inventory; subscription %s is GONE", e.sub.ProducerNfType, e.sub.ProducerNfInstanceID, e.sub.CorrID)
 	if m.addressServed(e) {
 		if e.sub.ResourceURI != "" {
 			m.unsubscribeAt(ctx, e) //nolint:errcheck // best effort; unsubscribeAt logs and records the failure
@@ -947,6 +1109,12 @@ func (m *Manager) markGone(ctx context.Context, e *entry) {
 	}
 	if m.opts.UserPlane != nil && e.sub.Kind == store.KindUPFEventExposure {
 		m.opts.UserPlane.Forget(e.sub.ProducerNfInstanceID)
+	}
+	if e.sub.Kind == store.KindSMFEventExposure {
+		m.smfInstanceChange()
+	}
+	if e.sub.Kind == store.KindAMFEventExposure {
+		m.amfInstanceChange()
 	}
 	m.persist(ctx, e)
 }
@@ -988,7 +1156,7 @@ func (m *Manager) unsubscribeAt(ctx context.Context, e *entry) error {
 	devs, err := m.byKind[e.sub.Kind].unsubscribe(octx, e.sub.ResourceURI)
 	interop.Record(m.opts.Recorder, m.peer(e.sub.Kind), append(devs, deviationsOf(err)...))
 	if err != nil {
-		logger.EeLog.Warnw("Data unsubscription failed", "kind", e.sub.Kind, "uri", e.sub.ResourceURI, "error", err)
+		logger.EeLog.Warnf("unsubscribe %s %s: %v", e.sub.Kind, e.sub.ResourceURI, err)
 	}
 	return err
 }
@@ -1025,7 +1193,7 @@ func (m *Manager) flush(ctx context.Context, e *entry) bool {
 		e.sub.Rev, e.sub.LastTransitionID, e.dirty = stored.Rev, stored.LastTransitionID, false
 		return true
 	}
-	logger.EeLog.Warnw("Data subscription state not stored yet: written later", "kind", e.sub.Kind, "corr_id", e.sub.CorrID, "state", e.sub.State, "error", err)
+	logger.EeLog.Warnf("store: update %s subscription %s to %s: %v (written later)", e.sub.Kind, e.sub.CorrID, e.sub.State, err)
 	switch {
 	case errors.Is(err, store.ErrUnknownOutcome), errors.Is(err, store.ErrConflict):
 		e.revUnknown = true
@@ -1047,7 +1215,7 @@ func (m *Manager) reload(ctx context.Context, e *entry) bool {
 		e.persisted, e.revUnknown = false, false
 		return false
 	case err != nil:
-		logger.EeLog.Warnw("Data subscription could not be read back from the store", "kind", e.sub.Kind, "corr_id", e.sub.CorrID, "error", err)
+		logger.EeLog.Warnf("store: read %s subscription %s back: %v", e.sub.Kind, e.sub.CorrID, err)
 		return false
 	}
 	e.sub.Rev, e.sub.LastTransitionID, e.revUnknown = cur.Rev, cur.LastTransitionID, false
@@ -1077,7 +1245,8 @@ func (m *Manager) storeCreate(ctx context.Context, e *entry) bool {
 		stored, err = create()
 	}
 	if err != nil {
-		logger.EeLog.Warnw("Data subscription not stored: nothing is sent to the producer before it is", "kind", e.sub.Kind, "corr_id", e.sub.CorrID, "producer_type", e.sub.ProducerNfType, "producer", e.sub.ProducerNfInstanceID, "error", err)
+		logger.EeLog.Warnf("store: create %s subscription %s for %s %s: %v (nothing is sent to the producer before it is stored)",
+			e.sub.Kind, e.sub.CorrID, e.sub.ProducerNfType, e.sub.ProducerNfInstanceID, err)
 		return false
 	}
 	sent := store.NormalizeSubscription(*e.created)
@@ -1098,7 +1267,7 @@ func (m *Manager) adoptHeld(ctx context.Context, e *entry, corrID string) bool {
 	case errors.Is(err, store.ErrNotFound):
 		return true
 	case err != nil:
-		logger.EeLog.Warnw("Data subscription could not be read from the store", "kind", e.sub.Kind, "corr_id", corrID, "key", e.sub.Key, "error", err)
+		logger.EeLog.Warnf("store: read %s subscription %s, which holds %s: %v", e.sub.Kind, corrID, e.sub.Key, err)
 		return false
 	}
 	return !m.recoverRecord(ctx, held)
@@ -1135,7 +1304,7 @@ func (m *Manager) deleteRecord(ctx context.Context, corrID string, rev int64) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err != nil {
-		logger.EeLog.Warnw("Data subscription not deleted from the store yet: repeated later", "corr_id", corrID, "error", err)
+		logger.EeLog.Warnf("store: delete subscription %s: %v (repeated later)", corrID, err)
 		m.staleRecords[corrID] = rev
 		return
 	}
@@ -1149,7 +1318,7 @@ func (m *Manager) recoverStored(ctx context.Context) {
 	subs, err := m.opts.Store.Subscriptions().List(sctx)
 	cancel()
 	if err != nil {
-		logger.EeLog.Warnw("Stored data subscriptions could not be listed: repeated on the next pass", "error", err)
+		logger.EeLog.Warnf("store: list stored subscriptions: %v (repeated on the next pass)", err)
 		return
 	}
 	for _, s := range subs {
@@ -1186,7 +1355,8 @@ func (m *Manager) recoverRecord(ctx context.Context, s store.Subscription) bool 
 	switch {
 	case s.State == store.StateGone && free:
 		// Kept for audit until 24 h after it became GONE; no DELETE, the producer left.
-		logger.EeLog.Infow("Data subscription of a previous run is gone: its record is kept for a while", "kind", s.Kind, "corr_id", s.CorrID, "kept_until", s.UpdatedAt.Add(goneRetention).Format(time.RFC3339))
+		logger.EeLog.Infof("%s subscription %s of a previous run is GONE; record kept until %s", s.Kind, s.CorrID,
+			s.UpdatedAt.Add(goneRetention).Format(time.RFC3339))
 		m.replace(current, e)
 		m.updateGauge()
 		return true
@@ -1198,7 +1368,7 @@ func (m *Manager) recoverRecord(ctx context.Context, s store.Subscription) bool 
 		return true
 	}
 	if err := m.unsubscribeAt(ctx, e); err == nil && s.ResourceURI != "" {
-		logger.EeLog.Infow("Data subscription left by a previous run deleted", "kind", s.Kind, "uri", s.ResourceURI)
+		logger.EeLog.Infof("deleted %s subscription %s left by a previous run", s.Kind, s.ResourceURI)
 	}
 	m.discard(ctx, e)
 	return false
@@ -1269,7 +1439,7 @@ func (m *Manager) keepRead(ctx context.Context, e *entry) bool {
 		reason = r.mismatch(got, s.CorrID, m.callbackURI(s.Kind, s.CorrID))
 	}
 	if reason != "" {
-		logger.EeLog.Infow("Data subscription of a previous run not kept", "producer_type", peer, "corr_id", s.CorrID, "uri", e.sub.ResourceURI, "why", reason)
+		logger.EeLog.Infof("%s subscription %s of a previous run (%s) not kept: %s", peer, s.CorrID, e.sub.ResourceURI, reason)
 		return false
 	}
 	activated := s.UpdatedAt
@@ -1279,7 +1449,11 @@ func (m *Manager) keepRead(ctx context.Context, e *entry) bool {
 	e.sub.State, e.sub.Expiry, e.sub.LastError = store.StateActive, expiry, ""
 	e.sub.NextAttemptAt, e.sub.UpdatedAt = time.Time{}, now
 	e.activatedAt = activated
-	logger.EeLog.Infow("Data subscription of a previous run kept", "producer_type", peer, "corr_id", s.CorrID, "uri", e.sub.ResourceURI, "expiry", expiry)
+	e.unserved, e.servedKnown = nil, false
+	if sr, ok := r.(servedReader); ok {
+		e.unserved, e.servedKnown = sr.unservedOf(got)
+	}
+	logger.EeLog.Infof("%s subscription %s of a previous run kept: %s (expiry %v)", peer, s.CorrID, e.sub.ResourceURI, expiry)
 	m.persist(ctx, e)
 	return true
 }
@@ -1344,6 +1518,8 @@ func (m *Manager) observeAttempt(kind store.Kind, result string) {
 
 // updateGauge sets nwdaf_ee_subscriptions for every kind and state.
 func (m *Manager) updateGauge() {
+	m.reportSMFCollection() // every state change ends here (persist)
+	m.reportAMFCollection()
 	if m.opts.Recorder == nil {
 		return
 	}

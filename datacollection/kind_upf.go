@@ -6,15 +6,17 @@
 package datacollection
 
 // The UPF kind: Nupf_EventExposure (TS 29.564 §5.2), USER_DATA_USAGE_MEASURES per PDU session,
-// any UE, PERIODIC (the UPF fork's pkg/nupf). Renewal is a JSON Patch of the expiry; a
+// any UE, PERIODIC (the patched UPF's pkg/nupf). Renewal is a JSON Patch of the expiry; a
 // subscription cannot be read back. A notification's items name the UE (ueIpv4Addr is
 // mandatory in TS 29.564); each item becomes a report that keeps only the slice, the period and
-// the counts, and nothing about the UE outlives the request (D-ALL-7 P1).
+// the counts, and nothing about the UE outlives the request (privacy rule:
+// aggregates only).
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -109,8 +111,9 @@ func upfNotice(n gen.NupfNotificationData) (notice, error) {
 	return out, nil
 }
 
-// itemUsage keeps the slice, the period and the volume measurement of a session's report: the
-// UE's address and identities are not copied.
+// itemUsage keeps the slice, the period, the volume measurement and the peak bit rates
+// (throughputStatisticsMeasurement) of a session's report: the UE's address and identities are
+// not copied.
 func itemUsage(it gen.NotificationItem) (*Usage, error) {
 	u := &Usage{At: it.TimeStamp}
 	if it.StartTime != nil {
@@ -124,6 +127,22 @@ func itemUsage(it gen.NotificationItem) (*Usage, error) {
 		return u, nil
 	}
 	for _, m := range *it.UserDataUsageMeasurements {
+		if ts := m.ThroughputStatisticsMeasurement; ts != nil && (ts.UlPeakThroughput != nil || ts.DlPeakThroughPut != nil) {
+			for _, f := range []struct {
+				s   *gen.BitRate
+				dst *float64
+			}{{ts.UlPeakThroughput, &u.ULPeakBps}, {ts.DlPeakThroughPut, &u.DLPeakBps}} {
+				if f.s == nil {
+					continue
+				}
+				b, err := bitRateBps(*f.s)
+				if err != nil {
+					return nil, err
+				}
+				*f.dst = max(*f.dst, b)
+			}
+			u.Peak = true
+		}
 		v := m.VolumeMeasurement
 		if v == nil {
 			continue
@@ -151,6 +170,17 @@ func itemUsage(it gen.NotificationItem) (*Usage, error) {
 		}
 	}
 	return u, nil
+}
+
+// bitRateBps reads a TS 29.571 BitRate ("^\d+(\.\d+)? (bps|Kbps|Mbps|Gbps|Tbps)$").
+func bitRateBps(s gen.BitRate) (float64, error) {
+	num, unit, ok := strings.Cut(s, " ")
+	scale := map[string]float64{"bps": 1, "Kbps": 1e3, "Mbps": 1e6, "Gbps": 1e9, "Tbps": 1e12}[unit]
+	v, err := strconv.ParseFloat(num, 64)
+	if !ok || scale == 0 || err != nil || v < 0 || math.IsInf(v, 0) {
+		return 0, fmt.Errorf("BitRate %q", s)
+	}
+	return v * scale, nil
 }
 
 // trafficVolumeBytes reads a TS 29.571 TrafficVolume ("^\d+(\.\d+)? (B|kB|MB|GB|TB)$").

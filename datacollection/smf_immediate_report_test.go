@@ -5,9 +5,9 @@
 
 package datacollection
 
-// Gap G-S2-1 (stage 2 design §7): with dataCollection.smf.immediateReport, the SMF's 201 may carry
-// the immediate reports in eventNotifs (TS 29.508 §4.2.3.2, ImmeRep). They are now processed like
-// the AMF's: counted as reports, not as notifications, and not stored (D-ALL-7 P1).
+// With dataCollection.smf.immediateReport, the SMF's 201 may carry the immediate reports in
+// eventNotifs (TS 29.508 §4.2.3.2, ImmeRep). They are processed like the AMF's: counted as
+// reports, not as notifications, and not stored (privacy rule: no raw UE-level payload at rest).
 
 import (
 	"testing"

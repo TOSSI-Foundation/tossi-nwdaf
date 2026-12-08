@@ -12,6 +12,7 @@ package datacollection
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/TOSSI-Foundation/tossi-nwdaf/consumer"
@@ -96,20 +97,45 @@ func amfNotice(n gen.AmfEventNotification) notice {
 	return out
 }
 
-// amfReports returns each report's event type, timestamp and access states, and the S-NSSAI and
-// number of UEs of a UES_IN_AREA_REPORT for one S-NSSAI area.
+// amfReports returns each report's event type, timestamp and access states, and the S-NSSAI (or
+// the TAI) and number of UEs of a UES_IN_AREA_REPORT for one S-NSSAI area (or for a tracking area
+// list of one TAI).
 func amfReports(rs []gen.AmfEventReport) []report {
 	out := make([]report, 0, len(rs))
 	for _, r := range rs {
 		rep := report{event: string(r.Type), at: r.TimeStamp, states: amfStates(r)}
-		if r.Type == gen.UESINAREAREPORT && r.NumberOfUes != nil && r.AreaList != nil && len(*r.AreaList) == 1 &&
-			(*r.AreaList)[0].SNssai != nil {
-			slice, n := *(*r.AreaList)[0].SNssai, *r.NumberOfUes
-			rep.slice, rep.ues = &slice, &n
+		if r.Type == gen.UESINAREAREPORT && r.NumberOfUes != nil && r.AreaList != nil && len(*r.AreaList) == 1 {
+			area, n := (*r.AreaList)[0], *r.NumberOfUes
+			switch p := area.PresenceInfo; {
+			case area.SNssai != nil && p == nil:
+				slice := *area.SNssai
+				rep.slice, rep.ues = &slice, &n
+			case area.SNssai == nil && p != nil && p.TrackingAreaList != nil && len(*p.TrackingAreaList) == 1:
+				tai := (*p.TrackingAreaList)[0]
+				rep.tai, rep.ues = &tai, &n
+			}
+		}
+		if r.Type == gen.LOCATIONREPORT && r.Supi != nil && *r.Supi != "" && r.Location != nil {
+			rep.cell = cellOf(*r.Supi, *r.Location)
 		}
 		out = append(out, rep)
 	}
 	return out
+}
+
+// cellOf returns the TAI and cell (NCGI, or ECGI) of a 3GPP location, nil without one. Only these
+// are taken: timestamps, geographic information and the non-3GPP location are left in the body,
+// which is dropped (data minimisation: the granularity the analytics needs, and no more).
+func cellOf(supi string, loc gen.UserLocation) *cellReport {
+	switch {
+	case loc.NrLocation != nil && loc.NrLocation.Ncgi.NrCellId != "":
+		nr := loc.NrLocation
+		return &cellReport{supi: supi, tai: nr.Tai, cell: nr.Ncgi.PlmnId.Mcc + nr.Ncgi.PlmnId.Mnc + "-" + strings.ToLower(nr.Ncgi.NrCellId)}
+	case loc.EutraLocation != nil && loc.EutraLocation.Ecgi.EutraCellId != "":
+		eu := loc.EutraLocation
+		return &cellReport{supi: supi, tai: eu.Tai, cell: eu.Ecgi.PlmnId.Mcc + eu.Ecgi.PlmnId.Mnc + "-e" + strings.ToLower(eu.Ecgi.EutraCellId)}
+	}
+	return nil
 }
 
 // amfStates returns the rmState (REGISTRATION_STATE_REPORT) or cmState

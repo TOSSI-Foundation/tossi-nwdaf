@@ -15,20 +15,20 @@ import (
 // oldest digests go first once maxRecent are held.
 func TestRecentWindow(t *testing.T) {
 	r := newRecent()
-	if !r.first("d1", t0) || r.first("d1", t0.Add(time.Minute)) {
+	if !r.first([]byte("d1"), t0) || r.first([]byte("d1"), t0.Add(time.Minute)) {
 		t.Fatal("a resend within the window is not a duplicate")
 	}
-	if !r.first("d1", t0.Add(duplicateWindow)) {
+	if !r.first([]byte("d1"), t0.Add(duplicateWindow)) {
 		t.Error("a digest is still held after the window")
 	}
 	r = newRecent()
 	for i := range maxRecent {
-		r.first(strconv.Itoa(i), t0)
+		r.first([]byte(strconv.Itoa(i)), t0)
 	}
-	if !r.first("one more", t0) || len(r.at) != maxRecent {
+	if !r.first([]byte("one more"), t0) || len(r.at) != maxRecent {
 		t.Fatalf("%d digests held, want at most %d", len(r.at), maxRecent)
 	}
-	if !r.first("0", t0) {
+	if !r.first([]byte("0"), t0) {
 		t.Error("the oldest digest was not dropped first")
 	}
 }

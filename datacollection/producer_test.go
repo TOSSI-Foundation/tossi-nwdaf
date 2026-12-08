@@ -5,8 +5,8 @@
 
 package datacollection
 
-// A test double of AMF and SMF Event Exposure producers. It is not evidence of TossiCore
-// behaviour: its core-like answers copy what the TossiCore AMF v3.3.2 and SMF v4.3.3 sources
+// A test double of AMF and SMF Event Exposure producers. It does not show TossiCore
+// behaviour: its "sdcore" answers copy what the TossiCore AMF v3.3.2 and SMF v4.3.3 sources
 // do (amf producer/event_exposure.go,
 // eventexposure/api_individual_subscription_document.go; smf eventexposure/routers.go),
 // its "spec" answers follow TS 29.518 / TS 29.508.
@@ -28,7 +28,7 @@ import (
 type peerMode int
 
 const (
-	modeTossiCore peerMode = iota
+	modeSDCore peerMode = iota
 	modeSpec
 )
 
@@ -276,7 +276,7 @@ func (f *fakeProducer) amf(w http.ResponseWriter, r *http.Request, body []byte) 
 			return
 		}
 		f.drop(id)
-		if f.mode == modeTossiCore {
+		if f.mode == modeSDCore {
 			f.writeJSON(w, http.StatusOK, map[string]any{}) // TossiCore: 200 {}
 			return
 		}
@@ -289,7 +289,7 @@ func (f *fakeProducer) amf(w http.ResponseWriter, r *http.Request, body []byte) 
 const collSMF = "/nsmf-event-exposure/v1/subscriptions"
 
 func (f *fakeProducer) smf(w http.ResponseWriter, r *http.Request, body []byte) {
-	if f.mode == modeTossiCore {
+	if f.mode == modeSDCore {
 		// TossiCore SMF: every operation 501, ProblemDetails as application/json.
 		f.writeJSON(w, http.StatusNotImplemented, map[string]any{
 			"title": "Not implemented", keyStatus: 501, "detail": "This API route is not implemented", keyCause: "NOT_IMPLEMENTED",
