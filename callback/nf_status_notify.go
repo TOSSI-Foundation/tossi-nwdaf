@@ -34,7 +34,7 @@ type StatusSink interface {
 // NFStatusNotify handles POST /nnwdaf-callback/v1/nf-status-notify (TS 29.510 §5.2.2.6.2,
 // NotificationData). A valid notification is answered 204 at once and
 // handled asynchronously: the TossiCore NRF fails the registering NF's NFRegister when a
-// notification fails (the NRF's producer/nf_management.go), so
+// notification fails (omec-project/nrf v3.1.2 producer/nf_management.go:665, :679), so
 // this handler never waits for NRF requests or the inventory. Missing or malformed
 // mandatory attributes are answered 400 with ProblemDetails (TS 29.500 §5.2.7.2).
 func NFStatusNotify(sink StatusSink) gin.HandlerFunc {
@@ -65,7 +65,7 @@ func NFStatusNotify(sink StatusSink) gin.HandlerFunc {
 			// NotificationEventType is extensible; events the NWDAF did not subscribe to
 			// are accepted and ignored. A 400 would fail the
 			// registering NF's NFRegister at the TossiCore NRF.
-			logger.CallbackLog.Debugw("NFStatusNotify ignored", "event", n.Event)
+			logger.CallbackLog.Debugf("NFStatusNotify with event %q ignored", n.Event)
 			c.Status(http.StatusNoContent)
 			return
 		}

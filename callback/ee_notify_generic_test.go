@@ -96,7 +96,8 @@ func newCollector(t *testing.T) collector {
 	return c
 }
 
-// accepted is the number of notifications accepted (D-ALL-7 P1: processed in memory, not stored).
+// accepted is the number of notifications accepted (privacy rule: processed in
+// memory, not stored).
 func (c collector) accepted() int {
 	n := 0
 	for k, v := range c.rec.snapshot() {

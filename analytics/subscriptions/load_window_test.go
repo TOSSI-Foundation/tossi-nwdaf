@@ -5,9 +5,8 @@
 
 package subscriptions
 
-// Defect N2 (V1 readiness review): after an NWDAF restart, a stored subscription must not be
-// answered 404 before the manager has loaded it. A DELETE answered 404 in that window left the
-// subscription alive.
+// After an NWDAF restart, a stored subscription must not be answered 404 before the manager has
+// loaded it. A DELETE answered 404 in that window would leave the subscription alive.
 
 import (
 	"context"

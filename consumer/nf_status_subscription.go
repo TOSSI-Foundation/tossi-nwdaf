@@ -34,7 +34,7 @@ type StatusSubscription struct {
 // notifications for every registration event of the NF instances offering its Event
 // Exposure service, from the NWDAF nwdafID, to notifyURI. The condition is a
 // ServiceNameCond, the same filter as discovery: the TossiCore NRF v3.1.2 refuses an
-// NfTypeCond with 400, because its decoder (its OpenAPI library) finds {"nfType": ...} to
+// NfTypeCond with 400, because its decoder (omec openapi v2.2.4) finds {"nfType": ...} to
 // match NfTypeCond, NfGroupCond and NfGroupListCond.
 func StatusSubscriptionRequest(nfType gen.NFType, notifyURI, nwdafID string, validity time.Time) (gen.SubscriptionData, error) {
 	service, ok := EventExposureService[nfType]

@@ -481,7 +481,7 @@ func TestPlanRejections(t *testing.T) {
 		param string
 	}{
 		{"threshold without thresholds", body(`{"event": "NF_LOAD", "notificationMethod": "THRESHOLD"}`, ""), "MANDATORY_IE_MISSING", "/eventSubscriptions/0/nfLoadLvlThds"},
-		{"period below the minimum", body(`{"event": "NF_LOAD", "notificationMethod": "PERIODIC", "repetitionPeriod": 5}`, ""), problem.OptionalIEIncorrect, "/eventSubscriptions/0/repetitionPeriod"},
+		{"period below the minimum", body(`{"event": "NF_LOAD", "notificationMethod": "PERIODIC", "repetitionPeriod": 5}`, ""), problem.MandatoryIEIncorrect, "/eventSubscriptions/0/repetitionPeriod"},
 		{"unsupported target", body(`{"event": "NF_LOAD", "nfLoadLvlThds": [{"nfLoadLevel": 50}], "networkArea": {}}`, ""), problem.OptionalIEIncorrect, "/eventSubscriptions/0/networkArea"},
 		{"slice filter on NF_LOAD", body(`{"event": "NF_LOAD", "nfLoadLvlThds": [{"nfLoadLevel": 50}], "snssaia": [{"sst": 1}]}`, ""), problem.OptionalIEIncorrect, "/eventSubscriptions/0/snssaia"},
 		{"UE target", body(`{"event": "NF_LOAD", "nfLoadLvlThds": [{"nfLoadLevel": 50}], "tgtUe": {"supis": ["imsi-001010000000001"]}}`, ""), problem.OptionalIEIncorrect, "/eventSubscriptions/0/tgtUe"},
@@ -576,5 +576,21 @@ func TestConcurrentChanges(t *testing.T) {
 		if n > 3 {
 			t.Errorf("%s got %d notifications in 3 periods", id, n)
 		}
+	}
+}
+
+// TestThresholdNotificationMetadata: a threshold notification carries the metadata of the
+// computation its crossing came from (anaMeta NUM_OF_SAMPLES, DATA_WINDOW), like a periodic one.
+func TestThresholdNotificationMetadata(t *testing.T) {
+	h := newHarness(t)
+	h.eng.set(60)
+	h.run()
+	h.create(body(`{"event": "NF_LOAD", "notificationMethod": "THRESHOLD", "nfLoadLvlThds": [{"nfLoadLevel": 50}],
+		"extraReportReq": {"anaMeta": ["NUM_OF_SAMPLES"]}}`, ""))
+	h.tick(30 * time.Second)
+	h.waitNotifications(1)
+	en := (*h.notif.last()[0].EventNotifications)[0]
+	if en.AnaMetaInfo == nil || en.AnaMetaInfo.NumSamples == nil || *en.AnaMetaInfo.NumSamples != 3 {
+		t.Errorf("anaMetaInfo %+v, want numSamples 3", en.AnaMetaInfo)
 	}
 }

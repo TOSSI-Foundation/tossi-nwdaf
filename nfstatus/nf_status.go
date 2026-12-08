@@ -135,13 +135,13 @@ func New(opts Options) *Manager {
 // Notify queues an NFStatusNotify for the loop and returns at once; false means the queue
 // was full and the notification was dropped (reconciliation repairs the inventory). The
 // callback must not wait: in TossiCore a failed notification fails the registering NF's
-// NFRegister (the NRF's producer/nf_management.go).
+// NFRegister (omec-project/nrf v3.1.2 producer/nf_management.go:665, :679).
 func (m *Manager) Notify(n gen.NotificationData) bool {
 	select {
 	case m.queue <- n:
 		return true
 	default:
-		logger.NrfLog.Warnw("NF status notification dropped: the queue is full (the next reconciliation repairs the inventory)", "event", n.Event, "nf_instance_uri", n.NfInstanceUri)
+		logger.NrfLog.Warnf("NFStatusNotify queue full: %s for %s dropped; the next reconciliation repairs the inventory", n.Event, n.NfInstanceUri)
 		return false
 	}
 }
@@ -156,9 +156,9 @@ func (m *Manager) Run(ctx context.Context) {
 	}
 	clk := m.opts.Clock
 	if !m.opts.StatusSubscriptions {
-		logger.NrfLog.Infow("NRF status subscriptions off (nrf.statusSubscriptions false): this NRF never expires them "+
-			"and fails NFRegister when a notification fails, so NFs are followed by discovery",
-			"nf_types", m.opts.NfTypes, "discovery_every", m.opts.ReconcileInterval)
+		logger.NrfLog.Infof("NRF status subscriptions disabled (nrf.statusSubscriptions false: "+
+			"the TossiCore NRF never expires them and fails NFRegister when a notification fails); "+
+			"following %v by discovery every %s", m.opts.NfTypes, m.opts.ReconcileInterval)
 	}
 	m.ensureSubscriptions(ctx)
 	m.reconcile(ctx)
@@ -233,24 +233,24 @@ func (m *Manager) ensureSubscriptions(ctx context.Context) {
 		}
 		req, err := consumer.StatusSubscriptionRequest(t, m.opts.NotifyURI, m.opts.NfInstanceID, now.Add(m.opts.SubscriptionValidity))
 		if err != nil {
-			logger.NrfLog.Errorw("NRF status subscription failed", "nf_type", t, "error", err)
+			logger.NrfLog.Errorf("NRF status subscription for %s: %v", t, err)
 			continue
 		}
 		octx, cancel := m.opCtx(ctx)
 		sub, err := m.opts.NRF.SubscribeStatus(octx, req)
 		cancel()
 		if err != nil {
-			logger.NrfLog.Warnw("NRF status subscription failed, retrying", "nf_type", t, "retry_in", m.opts.RetryInterval, "error", err)
+			logger.NrfLog.Warnf("NRF status subscription for %s failed, retrying in %s: %v", t, m.opts.RetryInterval, err)
 			continue
 		}
 		for _, d := range sub.Deviations {
-			logger.NrfLog.Debugw("NFStatusSubscribe response deviation", "d", d)
+			logger.NrfLog.Debugf("NFStatusSubscribe response deviation: %s", d)
 		}
 		interop.Record(m.opts.Deviations, consumer.PeerNRF, sub.Deviations)
 		m.mu.Lock()
 		m.subs[t] = sub
 		m.mu.Unlock()
-		logger.NrfLog.Infow("Subscribed to NRF status", "nf_type", t, "uri", sub.URI)
+		logger.NrfLog.Infof("subscribed to NRF status of %s: %s", t, sub.URI)
 		if cur != nil {
 			m.replaced(ctx, t, cur)
 		}
@@ -264,7 +264,8 @@ func (m *Manager) replaced(ctx context.Context, t gen.NFType, sub *consumer.Stat
 	octx, cancel := m.opCtx(ctx)
 	defer cancel()
 	if err := m.opts.NRF.UnsubscribeStatus(octx, sub.URI); err != nil {
-		logger.NrfLog.Warnw("Unsubscribing the replaced NRF status subscription failed, retrying", "nf_type", t, "uri", sub.URI, "retry_in", m.opts.RetryInterval, "error", err)
+		logger.NrfLog.Warnf("NRF status unsubscription of the replaced %s subscription (%s) failed, retrying in %s: %v",
+			t, sub.URI, m.opts.RetryInterval, err)
 		m.mu.Lock()
 		m.stale = append(m.stale, sub)
 		m.mu.Unlock()
@@ -283,11 +284,11 @@ func (m *Manager) deleteStale(ctx context.Context) {
 		err := m.opts.NRF.UnsubscribeStatus(octx, sub.URI)
 		cancel()
 		if err != nil {
-			logger.NrfLog.Warnw("Unsubscribing the replaced NRF status subscription failed again", "uri", sub.URI, "error", err)
+			logger.NrfLog.Warnf("NRF status unsubscription of the replaced subscription %s failed again: %v", sub.URI, err)
 			keep = append(keep, sub)
 			continue
 		}
-		logger.NrfLog.Infow("Replaced NRF status subscription deleted", "uri", sub.URI)
+		logger.NrfLog.Infof("replaced NRF status subscription %s deleted", sub.URI)
 	}
 	m.mu.Lock()
 	m.stale = append(keep, m.stale...)
@@ -321,7 +322,7 @@ func (m *Manager) reconcileType(ctx context.Context, t gen.NFType, filter, rootS
 	cancel()
 	if err != nil {
 		// A failed discovery says nothing about the producers: no miss is counted.
-		logger.NrfLog.Warnw("NF discovery failed", "nf_type", t, "error", err)
+		logger.NrfLog.Warnf("NF discovery of %s failed: %v", t, err)
 		return
 	}
 	if m.opts.DiscoveryObserver != nil {
@@ -344,7 +345,7 @@ func (m *Manager) reconcileType(ctx context.Context, t gen.NFType, filter, rootS
 		}
 		root, devs, err := consumer.ServiceEndpoint(p, rootService)
 		if err != nil {
-			logger.NrfLog.Debugw("Discovered skipped", "t", t, "nf_instance", p.NfInstanceId, "error", err)
+			logger.NrfLog.Debugf("discovered %s %s skipped: %v", t, p.NfInstanceId, err)
 			continue
 		}
 		if known[p.NfInstanceId] != root {
@@ -363,7 +364,7 @@ func (m *Manager) reconcileType(ctx context.Context, t gen.NFType, filter, rootS
 func (m *Manager) handle(ctx context.Context, n gen.NotificationData) {
 	id, err := interop.NfInstanceID(n.NfInstanceUri)
 	if err != nil {
-		logger.NrfLog.Warnw("NF status notification ignored", "why", err)
+		logger.NrfLog.Warnf("NFStatusNotify ignored: %v", err)
 		return
 	}
 	if n.Event == gen.NFDEREGISTERED {
@@ -374,7 +375,7 @@ func (m *Manager) handle(ctx context.Context, n gen.NotificationData) {
 	profile, devs, err := m.opts.NRF.NotificationProfile(octx, n)
 	cancel()
 	for _, d := range devs {
-		logger.NrfLog.Debugw("NFStatusNotify deviation", "d", d)
+		logger.NrfLog.Debugf("NFStatusNotify deviation: %s", d)
 	}
 	interop.Record(m.opts.Deviations, consumer.PeerNRF, devs)
 	switch {
@@ -382,7 +383,7 @@ func (m *Manager) handle(ctx context.Context, n gen.NotificationData) {
 		m.opts.Inventory.Remove(id) // gone again before its profile could be read
 		return
 	case err != nil:
-		logger.NrfLog.Warnw("NF status notification not applied (the next reconciliation repairs the inventory)", "event", n.Event, "nf_instance", id, "error", err)
+		logger.NrfLog.Warnf("NFStatusNotify %s for %s: %v (the next reconciliation repairs the inventory)", n.Event, id, err)
 		return
 	case profile == nil:
 		return
@@ -393,7 +394,7 @@ func (m *Manager) handle(ctx context.Context, n gen.NotificationData) {
 	}
 	dp, err := consumer.DiscoveryProfile(profile)
 	if err != nil {
-		logger.NrfLog.Warnw("NF status notification not applied", "event", n.Event, "nf_instance", id, "error", err)
+		logger.NrfLog.Warnf("NFStatusNotify %s for %s: %v", n.Event, id, err)
 		return
 	}
 	if m.opts.LoadObserver != nil && dp.NfStatus == gen.NFStatusREGISTERED && dp.NfInstanceId == id {

@@ -5,9 +5,9 @@
 
 package callback
 
-// Characterisation tests for all-NF stage 2 (the producer-kind registry): the HTTP answers of the
-// AMF and SMF Event Exposure callbacks today, pinned before the refactor. ProblemDetails bodies
-// are compared as decoded JSON; the body handed to the sink byte for byte (it is stored as
+// Characterisation tests for the producer-kind registry: the HTTP answers of the AMF and SMF
+// Event Exposure callbacks, pinned so that changes to the registry keep them. ProblemDetails
+// bodies are compared as decoded JSON; the body handed to the sink byte for byte (it is stored as
 // received).
 
 import (

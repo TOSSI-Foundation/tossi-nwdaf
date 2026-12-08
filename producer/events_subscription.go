@@ -61,10 +61,10 @@ func (r *SubscriptionRequest) UnmarshalJSON(b []byte) error {
 // CreateSubscription handles Nnwdaf_EventsSubscription_Subscribe (POST /subscriptions,
 // TS 29.520 §4.2.2.2.2). It returns the error to send; there always is one.
 //   - The body is validated (validate).
-//   - Events the registry does not support are rejected with 400 MANDATORY_IE_INCORRECT
-//     and one invalidParams entry per event (29.520 defines no "unsupported
-//     event" cause, and the POST responses include no 501). With analytics.None that is
-//     every event.
+//   - Events the registry does not support are rejected with 400 UNSPECIFIED_MSG_FAILURE
+//     and one invalidParams entry per event: the value is valid, so not MANDATORY_IE_INCORRECT
+//     (TS 29.500 Table 5.2.7.2-1 NOTE 2; 29.520 defines no "unsupported event" cause, and the
+//     POST responses include no 501). With analytics.None that is every event.
 func (p *Producer) CreateSubscription(req *SubscriptionRequest) *gen.ProblemDetails {
 	if pd := validate(req); pd != nil {
 		return pd
@@ -76,8 +76,11 @@ func (p *Producer) CreateSubscription(req *SubscriptionRequest) *gen.ProblemDeta
 		}
 	}
 	if len(unsupported) > 0 {
-		logger.ProducerLog.Debugw("Nnwdaf_EventsSubscription_Subscribe rejected unsupported event(s)", "unsupported_count", len(unsupported))
-		return problem.New(http.StatusBadRequest, problem.MandatoryIEIncorrect,
+		logger.ProducerLog.Debugf("Nnwdaf_EventsSubscription_Subscribe rejected: %d unsupported event(s)", len(unsupported))
+		// A valid event value this NWDAF does not provide is not a semantically incorrect IE:
+		// UNSPECIFIED_MSG_FAILURE (TS 29.500 V18.10.0 Table 5.2.7.2-1 NOTE 2); invalidParams
+		// still names each event.
+		return problem.New(http.StatusBadRequest, problem.UnspecifiedMsgFailure,
 			"the requested analytics events are not supported by this NWDAF", unsupported...)
 	}
 	return notImplemented("creating an analytics subscription")
@@ -163,15 +166,15 @@ func subscriptionNotFound(id string) *gen.ProblemDetails {
 // beyond JSON well-formedness (already checked by sbi.ReadJSON). Every invalidParams
 // entry of the cause found first is reported (TS 29.500 Table 5.2.7.2-1, NOTE 1), in
 // this order:
-//  1. 400 INVALID_MSG_FORMAT: supportedFeatures not hexadecimal.
+//  1. 400 INVALID_MSG_FORMAT: supportedFeatures not hexadecimal; excepRequs together with
+//     exptAnaType, which the Rel-18 YAML schema forbids (EventSubscription "not: required:
+//     [excepRequs, exptAnaType]"): a schema violation, not an incorrect IE value.
 //  2. 400 MANDATORY_IE_MISSING: eventSubscriptions (YAML "required");
 //     eventSubscriptions[i].event (YAML "required"); notificationURI, which the consumer
 //     "shall" provide (§4.2.2.2.2); repetitionPeriod with notificationMethod PERIODIC
 //     (§4.2.2.2.2).
 //  3. 400 MANDATORY_IE_INCORRECT: an empty eventSubscriptions (YAML minItems 1); an
 //     empty event; a notificationURI that is not an absolute http(s) URI.
-//  4. 400 OPTIONAL_IE_INCORRECT: excepRequs together with exptAnaType (YAML "not:
-//     required").
 //
 // This structural check does not reject unknown attributes, nor enumeration values this
 // NWDAF does not know (the YAML enumerations are extensible); the subscription plan
@@ -185,7 +188,7 @@ func validate(req *SubscriptionRequest) *gen.ProblemDetails {
 		}
 	}
 
-	var missing, incorrect, optional []gen.InvalidParam
+	var missing, incorrect, schema []gen.InvalidParam
 	switch {
 	case b.EventSubscriptions == nil:
 		missing = append(missing, problem.Param("/eventSubscriptions", "missing"))
@@ -204,7 +207,7 @@ func validate(req *SubscriptionRequest) *gen.ProblemDetails {
 			missing = append(missing, problem.Param(at+"/repetitionPeriod", "required with notificationMethod PERIODIC"))
 		}
 		if es.ExcepRequs != nil && es.ExptAnaType != nil {
-			optional = append(optional, problem.Param(at+"/excepRequs", "not allowed together with exptAnaType"),
+			schema = append(schema, problem.Param(at+"/excepRequs", "not allowed together with exptAnaType"),
 				problem.Param(at+"/exptAnaType", "not allowed together with excepRequs"))
 		}
 	}
@@ -216,12 +219,12 @@ func validate(req *SubscriptionRequest) *gen.ProblemDetails {
 	}
 
 	switch {
+	case len(schema) > 0:
+		return problem.New(http.StatusBadRequest, problem.InvalidMsgFormat, "the body violates the TS 29.520 schema", schema...)
 	case len(missing) > 0:
 		return problem.New(http.StatusBadRequest, problem.MandatoryIEMissing, "mandatory IEs are missing", missing...)
 	case len(incorrect) > 0:
 		return problem.New(http.StatusBadRequest, problem.MandatoryIEIncorrect, "mandatory IEs are incorrect", incorrect...)
-	case len(optional) > 0:
-		return problem.New(http.StatusBadRequest, problem.OptionalIEIncorrect, "optional IEs are incorrect", optional...)
 	}
 	return nil
 }

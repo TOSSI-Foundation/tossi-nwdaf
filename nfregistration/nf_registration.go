@@ -5,7 +5,7 @@
 
 // Package nfregistration keeps the NWDAF registered with the NRF: register, heartbeat,
 // recover, deregister. It follows the TossiCore AMF behaviour
-// (tossi-amf/nfregistration): retry registration every registrationRetry, send the
+// (omec-project/amf/nfregistration): retry registration every registrationRetry, send the
 // heartbeat PATCH at the heartBeatTimer the NRF returns, and register again after any
 // failed heartbeat. Differences: no package-level state (so it can be tested), the
 // nwdafInfo PATCH workaround, and a readiness check that tolerates short NRF outages.
@@ -15,7 +15,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"sync"
 	"time"
 
@@ -132,7 +131,7 @@ func (r *Registrar) register(ctx context.Context) time.Duration {
 	r.observe("NFRegister", err == nil)
 	if err != nil {
 		if ctx.Err() == nil {
-			logger.NrfLog.Warnw("NRF registration failed, retrying", "retry_in", r.opts.RetryInterval, "error", err)
+			logger.NrfLog.Warnf("NF registration failed, retrying in %s: %v", r.opts.RetryInterval, err)
 		}
 		return r.opts.RetryInterval
 	}
@@ -149,13 +148,12 @@ func (r *Registrar) register(ctx context.Context) time.Duration {
 	r.setRegistered(true)
 
 	if res.Created {
-		logger.NrfLog.Infow("Registered with the NRF", "nf_instance", r.opts.Profile.NfInstanceId, "heartbeat_every", interval)
-		tossilog.LogReady(logger.AppLog, "NWDAF", "nf_instance", r.opts.Profile.NfInstanceId)
+		logger.NrfLog.Infof("registered with the NRF as %s (heartbeat every %s)", r.opts.Profile.NfInstanceId, interval)
 	} else {
-		logger.NrfLog.Infow("Registered with the NRF again: it replaced the existing registration", "nf_instance", r.opts.Profile.NfInstanceId, "heartbeat_every", interval)
+		logger.NrfLog.Infof("NRF replaced an existing registration of %s (heartbeat every %s)", r.opts.Profile.NfInstanceId, interval)
 	}
 	for _, d := range res.Deviations {
-		logger.NrfLog.Debugw("NFRegister response deviation", "d", d)
+		logger.NrfLog.Debugf("NFRegister response deviation: %s", d)
 	}
 	interop.Record(r.opts.Deviations, consumer.PeerNRF, res.Deviations)
 
@@ -181,9 +179,9 @@ func (r *Registrar) heartbeat(ctx context.Context) time.Duration {
 		}
 		r.lose()
 		if errors.Is(err, consumer.ErrNotFound) {
-			logger.NrfLog.Warnw("NRF no longer knows this NWDAF (restart or expiry): registering again")
+			logger.NrfLog.Warnf("the NRF no longer knows this NWDAF (restart or expiry); registering again")
 		} else {
-			logger.NrfLog.Warnw("NRF heartbeat failed: registering again", "error", err)
+			logger.NrfLog.Warnf("NF heartbeat failed; registering again: %v", err)
 		}
 		return 0 // re-register at once; failures then back off by RetryInterval
 	}
@@ -221,7 +219,7 @@ func (r *Registrar) patchNwdafInfo(ctx context.Context) (lost bool) {
 		r.lastContact = r.opts.Clock.Now()
 		if updated != nil && updated.NwdafInfo == nil && !r.warnedNwdafInfo {
 			r.warnedNwdafInfo = true
-			logger.NrfLog.Warnw("NRF accepted the nwdafInfo update but does not return nwdafInfo: " +
+			logger.NrfLog.Warnf("the NRF accepted the nwdafInfo PATCH but does not return nwdafInfo; " +
 				"discovery of this NWDAF by analytics event may not work with this NRF")
 		}
 		return false
@@ -238,11 +236,11 @@ func (r *Registrar) patchNwdafInfo(ctx context.Context) (lost bool) {
 		r.nwdafInfoRejections++
 		if r.nwdafInfoRejections >= maxNwdafInfoRejections {
 			r.nwdafInfoPending = false
-			logger.NrfLog.Warnw("NRF rejected the nwdafInfo update too many times: giving up", "attempts", r.nwdafInfoRejections, "error", err)
+			logger.NrfLog.Warnf("the NRF rejected the nwdafInfo PATCH %d times; giving up: %v", r.nwdafInfoRejections, err)
 			return false
 		}
 	}
-	logger.NrfLog.Warnw("nwdafInfo update failed: retrying after the next heartbeat", "error", err)
+	logger.NrfLog.Warnf("nwdafInfo PATCH failed; retrying after the next heartbeat: %v", err)
 	return false
 }
 
@@ -287,11 +285,11 @@ func (r *Registrar) Deregister(ctx context.Context) error {
 	switch {
 	case err == nil:
 		r.forget()
-		logger.NrfLog.Infow("Deregistered from the NRF")
+		logger.NrfLog.Infoln("deregistered from the NRF")
 		return nil
 	case errors.Is(err, consumer.ErrNotFound):
 		r.forget()
-		logger.NrfLog.Infow("NRF had no registration to remove")
+		logger.NrfLog.Infoln("the NRF had no registration to remove")
 		return nil
 	default:
 		return fmt.Errorf("NF deregistration: %w", err)

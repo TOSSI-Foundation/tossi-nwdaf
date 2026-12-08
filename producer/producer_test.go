@@ -21,7 +21,10 @@ const notifURI = `"notificationURI": "http://consumer.example.org/notify"`
 
 // Expected summaries used by several cases.
 const (
-	rejectEvent0    = "400 MANDATORY_IE_INCORRECT [/eventSubscriptions/0/event]"
+	rejectEvent0 = "400 MANDATORY_IE_INCORRECT [/eventSubscriptions/0/event]"
+	// A valid event this NWDAF does not provide: UNSPECIFIED_MSG_FAILURE (TS 29.500 V18.10.0
+	// Table 5.2.7.2-1 NOTE 2), not a semantically incorrect IE.
+	notProvided0    = "400 UNSPECIFIED_MSG_FAILURE [/eventSubscriptions/0/event]"
 	rejectAnalytics = "400 MANDATORY_QUERY_PARAM_INCORRECT [event-id]"
 	eventIDMissing  = "400 MANDATORY_QUERY_PARAM_MISSING [event-id]"
 	anaReqMalformed = "400 INVALID_MSG_FORMAT [ana-req]"
@@ -60,12 +63,12 @@ func TestCreateSubscriptionValidationAndRejection(t *testing.T) {
 		{
 			"valid, event not supported",
 			`{"eventSubscriptions": [{"event": "NF_LOAD"}], ` + notifURI + `}`,
-			rejectEvent0,
+			notProvided0,
 		},
 		{
 			"every unsupported event listed",
 			`{"eventSubscriptions": [{"event": "NF_LOAD"}, {"event": "UE_MOBILITY"}, {"event": "FUTURE_EVENT"}], ` + notifURI + `}`,
-			"400 MANDATORY_IE_INCORRECT [/eventSubscriptions/0/event /eventSubscriptions/1/event /eventSubscriptions/2/event]",
+			"400 UNSPECIFIED_MSG_FAILURE [/eventSubscriptions/0/event /eventSubscriptions/1/event /eventSubscriptions/2/event]",
 		},
 		{
 			"eventSubscriptions missing", `{` + notifURI + `}`,
@@ -107,12 +110,12 @@ func TestCreateSubscriptionValidationAndRejection(t *testing.T) {
 		{
 			"PERIODIC with repetitionPeriod",
 			`{"eventSubscriptions": [{"event": "NF_LOAD", "notificationMethod": "PERIODIC", "repetitionPeriod": 60}], ` + notifURI + `}`,
-			rejectEvent0,
+			notProvided0,
 		},
 		{
 			"excepRequs with exptAnaType",
 			`{"eventSubscriptions": [{"event": "ABNORMAL_BEHAVIOUR", "excepRequs": [{"excepId": "UNEXPECTED_UE_LOCATION"}], "exptAnaType": "MOBILITY"}], ` + notifURI + `}`,
-			"400 OPTIONAL_IE_INCORRECT [/eventSubscriptions/0/excepRequs /eventSubscriptions/0/exptAnaType]",
+			"400 INVALID_MSG_FORMAT [/eventSubscriptions/0/excepRequs /eventSubscriptions/0/exptAnaType]",
 		},
 		{
 			"supportedFeatures not hexadecimal",
@@ -121,7 +124,7 @@ func TestCreateSubscriptionValidationAndRejection(t *testing.T) {
 		},
 		{
 			"supportedFeatures hexadecimal", `{"eventSubscriptions": [{"event": "NF_LOAD"}], ` + notifURI + `, "supportedFeatures": "1F"}`,
-			rejectEvent0,
+			notProvided0,
 		},
 		{
 			"missing before incorrect", `{"eventSubscriptions": [{"event": ""}]}`,
@@ -130,7 +133,7 @@ func TestCreateSubscriptionValidationAndRejection(t *testing.T) {
 		{
 			"unknown attributes ignored",
 			`{"eventSubscriptions": [{"event": "NF_LOAD", "futureAttr": 1}], ` + notifURI + `, "futureTop": {"a": 1}}`,
-			rejectEvent0,
+			notProvided0,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -4,7 +4,7 @@
 //
 
 // Package consumer holds the NWDAF's clients of other NFs' services, named after the
-// TossiCore convention (the AMF's consumer package). This file covers Nnrf_NFManagement
+// TossiCore convention (omec-project/amf/consumer). This file covers Nnrf_NFManagement
 // (TS 29.510 §5.2.2): NFRegister, NFUpdate, NFDeregister and NFProfileRetrieval.
 package consumer
 
@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/factory"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/client"
@@ -37,12 +38,15 @@ const (
 var apiFullVersions = map[string]string{
 	string(gen.ServiceNameNnwdafEventssubscription): "1.3.3",
 	string(gen.ServiceNameNnwdafAnalyticsinfo):      "1.3.5",
+	// TS29520_Nnwdaf_MLModelMonitor.yaml info.version (the pinned Rel-18 file).
+	string(gen.ServiceNameNnwdafMlmodelmonitor): "1.0.2",
 }
 
 // serviceInstanceSuffix gives each served API a stable serviceInstanceId.
 var serviceInstanceSuffix = map[string]string{
 	string(gen.ServiceNameNnwdafEventssubscription): "-evts",
 	string(gen.ServiceNameNnwdafAnalyticsinfo):      "-ana",
+	string(gen.ServiceNameNnwdafMlmodelmonitor):     "-mlmon",
 }
 
 // ErrNotFound reports that the NRF does not know the NF instance (HTTP 404).
@@ -52,7 +56,8 @@ var ErrNotFound = errors.New("NF instance not found in the NRF")
 // Nnwdaf services in nfServiceList (nfServices is deprecated, TS 29.510), plmnList (so the
 // TossiCore NRF does not fall back to the webconsole), the advertised address as fqdn or
 // ipv4Addresses, and nwdafInfo with servingNfTypeList. eventIds / nwdafEvents are omitted
-// when no analytics engine is configured (both have minItems 1).
+// when no analytics engine is configured (both have minItems 1). Each Nnwdaf service carries
+// supportedFeatures.
 func BuildNFProfile(c *factory.Configuration) gen.NFProfile {
 	name := c.NwdafName
 	timer := suggestedHeartBeatTimer
@@ -70,8 +75,36 @@ func BuildNFProfile(c *factory.Configuration) gen.NFProfile {
 		endpoint.Ipv4Address = &addr
 	}
 
-	services := make(map[string]gen.NFService, len(c.ServiceNameList))
-	for _, svc := range c.ServiceNameList {
+	// The analytics provided: nwdafEvents for Nnwdaf_EventsSubscription, eventIds
+	// for Nnwdaf_AnalyticsInfo (they differ for slice load, TS 29.520 Rel-18).
+	var events []gen.NwdafEvent
+	var ids []gen.EventId
+	if c.Analytics != nil {
+		for _, e := range c.Analytics.Engines {
+			ev, id := AnalyticsIDs(e)
+			events, ids = append(events, ev), append(ids, id)
+		}
+	}
+	// The features supported, per API (TS 29.500 V18.10.0 clause 6.6.2: "a NF instance should
+	// register all the features it supports to the NRF"): the same sets the services negotiate,
+	// AbnormalBehaviour (EventsSubscription 5, AnalyticsInfo 6) only with ABNORMAL_BEHAVIOUR
+	// configured.
+	esFeatures := analytics.FeaturesFor(events...)
+	serviceFeatures := map[string]string{
+		string(gen.ServiceNameNnwdafEventssubscription): esFeatures.String(),
+		string(gen.ServiceNameNnwdafAnalyticsinfo):      analytics.InfoNumbering(esFeatures).String(),
+	}
+
+	services := make(map[string]gen.NFService, len(c.ServiceNameList)+1)
+	// Nnwdaf_MLModelMonitor is advertised exactly when it is served (factory.MLModelMonitorProvided):
+	// TS 29.510 V18.8.0 clause 6.1.6.3.11 names it "nnwdaf-mlmodelmonitor"; the TossiCore NRF v3.1.2
+	// accepts it (its ServiceName enum is closed but lists it) and discovers it by service-names.
+	// It carries no supportedFeatures (none are negotiated on it).
+	names := append([]string(nil), c.ServiceNameList...)
+	if factory.MLModelMonitorProvided(c) {
+		names = append(names, string(gen.ServiceNameNnwdafMlmodelmonitor))
+	}
+	for _, svc := range names {
 		id := c.ResolvedNfInstanceId + serviceInstanceSuffix[svc]
 		s := gen.NFService{
 			ServiceInstanceId: id,
@@ -84,6 +117,9 @@ func BuildNFProfile(c *factory.Configuration) gen.NFProfile {
 		if !isIP {
 			fqdn := addr
 			s.Fqdn = &fqdn
+		}
+		if f := serviceFeatures[svc]; f != "" {
+			s.SupportedFeatures = &f
 		}
 		services[id] = s
 	}
@@ -103,15 +139,7 @@ func BuildNFProfile(c *factory.Configuration) gen.NFProfile {
 		NfServiceList:  &services,
 		NwdafInfo:      &gen.NwdafInfo{ServingNfTypeList: &nfTypes},
 	}
-	// The analytics provided: nwdafEvents for Nnwdaf_EventsSubscription, eventIds
-	// for Nnwdaf_AnalyticsInfo (they differ for slice load, TS 29.520 Rel-18).
-	if c.Analytics != nil && len(c.Analytics.Engines) > 0 {
-		var events []gen.NwdafEvent
-		var ids []gen.EventId
-		for _, e := range c.Analytics.Engines {
-			ev, id := AnalyticsIDs(e)
-			events, ids = append(events, ev), append(ids, id)
-		}
+	if len(events) > 0 {
 		p.NwdafInfo.NwdafEvents, p.NwdafInfo.EventIds = &events, &ids
 	}
 	if isIP {

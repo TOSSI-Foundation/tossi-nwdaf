@@ -10,12 +10,18 @@ package subscriptions
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
+	"reflect"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics/accuracy"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/features"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/extensible"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/problem"
 )
@@ -25,9 +31,11 @@ import (
 var (
 	commonEventAttrs = []string{"event", "notificationMethod", "repetitionPeriod", "extraReportReq"}
 	evtReqAttrs      = []string{"immRep", "notifMethod", "maxReportNbr", "monDur", "repPeriod"}
-	extraReportAttrs = []string{"anaMeta", "maxObjectNbr", "startTs", "endTs"}
-	thresholdAttrs   = []string{"nfLoadLevel", "nfCpuUsage", "nfMemoryUsage"}
-	topLevelAttrs    = []string{"eventSubscriptions", "evtReq", "notificationURI", "notifCorrId", "supportedFeatures"}
+	extraReportAttrs = []string{"anaMeta", "maxObjectNbr", "startTs", "endTs", "offsetPeriod"}
+	// accuracyAttrs are accepted with the AnalyticsAccuracy feature.
+	accuracyAttrs  = []string{"accuReq", "pauseFlg", "resumeFlg"}
+	thresholdAttrs = []string{"nfLoadLevel", "nfCpuUsage", "nfMemoryUsage"}
+	topLevelAttrs  = []string{"eventSubscriptions", "evtReq", "notificationURI", "notifCorrId", "supportedFeatures"}
 )
 
 // Plan is a subscription request as this NWDAF serves it.
@@ -39,6 +47,10 @@ type Plan struct {
 	Expiry          time.Time // evtReq.monDur; zero: none
 	MaxReports      int       // evtReq.maxReportNbr, 1 for ONE_TIME; 0: no limit
 	ImmediateReport bool      // evtReq.immRep
+	// Features are the features negotiated for this subscription resource (TS 29.500 V18.10.0
+	// clause 6.6.2): what the request's supportedFeatures offers of the engines' supported
+	// features. Each create and update negotiates them again.
+	Features features.Set
 }
 
 // EventPlan is one eventSubscriptions entry with an engine.
@@ -51,6 +63,21 @@ type EventPlan struct {
 	Period     time.Duration
 	Thresholds []analytics.Threshold
 	AnaMeta    *[]gen.AnalyticsMetadata
+	// Offset is extraReportReq.offsetPeriod (TS 29.520 Table 5.1.6.2.7-1, feature EneNA): positive,
+	// each report predicts the next Offset; negative, it gives statistics of the last -Offset.
+	// Zero: statistics of the last period, as before.
+	Offset time.Duration
+	// Accu is accuReq (feature AnalyticsAccuracy): the accuracy of the predictions is reported
+	// with each notification, or, with accuReq.accuPeriod (AccuPeriod), in separate accuracy
+	// notifications every AccuPeriod (TS 23.288 V18.13.0 clause 6.2D.2 step 4c).
+	Accu       *gen.AccuracyReq
+	AccuPeriod time.Duration
+	// Paused is pauseFlg (TS 29.520 V18.15.0 Table 5.1.6.2.3-1): the consumer asked the NWDAF to
+	// stop including this event's analytics in its notifications without cancelling the
+	// subscription (TS 23.288 clause 6.2D.2 step 6). It is part of the stored request, so it
+	// holds across restarts until an update without it (resumeFlg, step 8). ResumeFlg is the
+	// consumer's resume request; it only confirms that the event is not paused.
+	Paused, ResumeFlg bool
 }
 
 // rawRequest holds the attribute names present, by position.
@@ -116,18 +143,24 @@ func unsupported(m map[string]json.RawMessage, allowed ...[]string) []string {
 
 // Build plans a request already checked by the producer's structural validation. It
 // returns 400 for what this NWDAF does not serve:
-//   - OPTIONAL_IE_INCORRECT for an attribute it does not support (the engines' targets,
-//     thresholds and reporting options only), a repetitionPeriod below minPeriod,
-//     a threshold-based event without its thresholds' valid shape, or any fixed analytics
-//     target period (extraReportReq startTs/endTs: a subscription reports each period as
-//     it ends);
-//   - MANDATORY_IE_MISSING for a threshold-based event without thresholds (TS 29.520: the
-//     thresholds "shall be supplied");
+//   - for an attribute it does not support (the engines' targets, thresholds and reporting
+//     options only), a repetitionPeriod below minPeriod, a threshold-based event without its
+//     thresholds' valid shape, or any fixed analytics target period (extraReportReq
+//     startTs/endTs: a subscription reports each period as it ends):
+//     MANDATORY_IE_INCORRECT when one of the entries is a mandatory IE of its event ("event",
+//     "repetitionPeriod" of a PERIODIC event, analytics.MandatoryIEs), OPTIONAL_IE_INCORRECT
+//     otherwise (TS 29.500 V18.10.0 Table 5.2.7.2-1);
+//   - MANDATORY_IE_MISSING for a mandatory IE that is absent, e.g. a threshold-based event
+//     without thresholds (TS 29.520: the thresholds "shall be supplied");
 //   - BOTH_STAT_PRED_NOT_ALLOWED for a period spanning the past and the future.
 //
 // Events no engine provides are listed in Plan.Failed; the caller rejects a request in
 // which every event is such.
 func Build(raw []byte, engines *analytics.Set, now time.Time, minPeriod time.Duration) (*Plan, *gen.ProblemDetails) {
+	// Members no Rel-18 schema defines (vendor-specific ones included) are ignored, TS 29.500
+	// V18.10.0 clauses 6.6.2 and 6.6.3; defined members this NWDAF does not serve are still
+	// refused below. The stored record keeps the request as received.
+	raw, _ = extensible.Prune(raw, reflect.TypeFor[gen.NnwdafEventsSubscription]())
 	var req gen.NnwdafEventsSubscription
 	if err := json.Unmarshal(raw, &req); err != nil {
 		return nil, problem.New(http.StatusBadRequest, problem.InvalidMsgFormat, err.Error())
@@ -136,8 +169,9 @@ func Build(raw []byte, engines *analytics.Set, now time.Time, minPeriod time.Dur
 	if err != nil || len(rr.events) != len(req.EventSubscriptions) {
 		return nil, problem.New(http.StatusBadRequest, problem.InvalidMsgFormat, "the request body could not be decoded")
 	}
-	p := &Plan{Request: req}
+	p := &Plan{Request: req, Features: negotiated(req.SupportedFeatures, engines)}
 	var bad, missing []gen.InvalidParam
+	mandatory := []string{} // paths of the mandatory IEs of this request (mandatoryIE)
 	for _, k := range unsupported(rr.top, topLevelAttrs) {
 		bad = append(bad, problem.Param("/"+k, "not supported by this NWDAF"))
 	}
@@ -169,11 +203,17 @@ func Build(raw []byte, engines *analytics.Set, now time.Time, minPeriod time.Dur
 				p.MaxReports = 1
 			case gen.NsmfNotificationMethodONEVENTDETECTION:
 			default:
-				bad = append(bad, problem.Param("/evtReq/notifMethod", "not supported by this NWDAF"))
+				// A value the enumeration does not define (its anyOf string alternative is for
+				// future values only) is ignored, TS 29.500 V18.10.0 clause 6.6.2: the request is
+				// planned as one without notifMethod, which TS 29.520 table 5.1.6.2.2-1 NOTE 1
+				// defines (evtReq.notifMethod takes precedence only when present). The answer
+				// leaves it out, as it does for ignored members; the stored record keeps the
+				// request as received, and the load plans it the same way.
+				er.NotifMethod = nil
 			}
 		}
 		if er.RepPeriod != nil {
-			defaultPeriod = time.Duration(*er.RepPeriod) * time.Second
+			defaultPeriod = durationSec(*er.RepPeriod)
 		}
 	}
 
@@ -184,8 +224,20 @@ func Build(raw []byte, engines *analytics.Set, now time.Time, minPeriod time.Dur
 			p.Failed = append(p.Failed, gen.FailureEventInfo{Event: es.Event, FailureCode: gen.NwdafFailureCodeOTHER})
 			continue
 		}
+		if f, gated := analytics.RequiredFeature(es.Event); gated && !p.Features.Has(f) {
+			// Not supported for this resource: the consumer did not offer the event's feature
+			// (TS 29.500 V18.10.0 clause 6.6.2), so the event is not provided, as for an event
+			// without an engine.
+			p.Failed = append(p.Failed, gen.FailureEventInfo{Event: es.Event, FailureCode: gen.NwdafFailureCodeOTHER})
+			continue
+		}
 		re := rr.events[i]
-		unknown := unsupported(re.attrs, commonEventAttrs, engine.Filters())
+		allowed := [][]string{commonEventAttrs, engine.Filters()}
+		accuracyOn := p.Features.Has(analytics.FeatureAnalyticsAccuracy)
+		if accuracyOn {
+			allowed = append(allowed, accuracyAttrs)
+		}
+		unknown := unsupported(re.attrs, allowed...)
 		for _, k := range unknown {
 			bad = append(bad, problem.Param(at+"/"+k, "not supported for "+string(es.Event)))
 		}
@@ -193,8 +245,28 @@ func Build(raw []byte, engines *analytics.Set, now time.Time, minPeriod time.Dur
 			bad = append(bad, problem.Param(at+"/extraReportReq/"+k, "not supported by this NWDAF"))
 		}
 		ep := EventPlan{Index: i, Sub: es, Engine: engine, Query: queryOf(es)}
+		ep.Query.Features = p.Features
 		if x := es.ExtraReportReq; x != nil {
 			ep.AnaMeta = x.AnaMeta
+			if x.OffsetPeriod != nil {
+				ep.Offset = durationSec(*x.OffsetPeriod)
+				pe, predicts := engine.(analytics.Predictor)
+				switch {
+				case ep.Offset == 0:
+					bad = append(bad, problem.Param(at+"/extraReportReq/offsetPeriod", "must not be 0"))
+				case x.StartTs != nil || x.EndTs != nil:
+					bad = append(bad, problem.Param(at+"/extraReportReq/offsetPeriod", "not with startTs or endTs"))
+				case ep.Offset > 0 && (!predicts || !pe.Predicts()):
+					bad = append(bad, problem.Param(at+"/extraReportReq/offsetPeriod",
+						"a positive offset asks for predictions, which are not provided for "+string(es.Event)))
+				case ep.Offset > 0:
+					if pq, ok := engine.(analytics.QueryPredictor); ok {
+						if why := pq.PredictsQuery(ep.Query); why != "" {
+							bad = append(bad, problem.Param(at+"/extraReportReq/offsetPeriod", why))
+						}
+					}
+				}
+			}
 			if x.StartTs != nil || x.EndTs != nil {
 				// A subscription reports statistics of each period as it ends; a fixed period
 				// (statistics of the past, or predictions) is not served (AnalyticsInfo serves
@@ -210,8 +282,41 @@ func Build(raw []byte, engines *analytics.Set, now time.Time, minPeriod time.Dur
 					"a fixed analytics target period is not supported in subscriptions: use Nnwdaf_AnalyticsInfo for past statistics"))
 			}
 		}
+		if accuracyOn {
+			ep.Accu = es.AccuReq
+			ep.Paused = es.PauseFlg != nil && *es.PauseFlg
+			ep.ResumeFlg = es.ResumeFlg != nil && *es.ResumeFlg
+			for _, b := range accuracy.CheckReq(es.AccuReq, false) {
+				b.Param = strings.TrimSuffix(at+"/accuReq/"+b.Param, "/")
+				bad = append(bad, b)
+			}
+			if es.AccuReq != nil && es.AccuReq.AccuPeriod != nil && *es.AccuReq.AccuPeriod > 0 {
+				ep.AccuPeriod = durationSec(*es.AccuReq.AccuPeriod)
+				if ep.AccuPeriod < minPeriod {
+					bad = append(bad, problem.Param(at+"/accuReq/accuPeriod", fmt.Sprintf("must be at least %s", minPeriod)))
+				}
+			}
+			switch {
+			case (es.AccuReq != nil || ep.Paused || ep.ResumeFlg) && ep.Offset <= 0:
+				// The accuracy is that of predictions (TS 23.288 clause 3.1; TS 29.520 Table
+				// 5.1.6.2.89-1), and the pause concerns the accuracy of the analytics.
+				bad = append(bad, problem.Param(at+"/accuReq",
+					"accuracy information is provided for predictions only (extraReportReq.offsetPeriod > 0)"))
+			case ep.Paused && ep.ResumeFlg:
+				bad = append(bad, problem.Param(at+"/resumeFlg", "not with pauseFlg"))
+			}
+		}
 		method := es.NotificationMethod
 		periodic := (method != nil && *method == gen.NotificationMethodPERIODIC) || (method == nil && defaultPeriodic)
+		mandatory = append(mandatory, at+"/event")
+		if periodic {
+			mandatory = append(mandatory, at+"/repetitionPeriod")
+		}
+		if m, ok := engine.(analytics.MandatoryIEs); ok {
+			for _, a := range m.MandatoryIEs(periodic) {
+				mandatory = append(mandatory, at+"/"+a)
+			}
+		}
 		if checker, ok := engine.(analytics.Checker); ok && len(unknown) == 0 {
 			cbad, cmissing := checker.CheckSubscription(re.attrs, periodic)
 			bad, missing = append(bad, prefixed(at, cbad)...), append(missing, prefixed(at, cmissing)...)
@@ -221,7 +326,7 @@ func Build(raw []byte, engines *analytics.Set, now time.Time, minPeriod time.Dur
 			ep.Periodic = true
 			ep.Period = defaultPeriod
 			if es.RepetitionPeriod != nil {
-				ep.Period = time.Duration(*es.RepetitionPeriod) * time.Second
+				ep.Period = durationSec(*es.RepetitionPeriod)
 			}
 			if ep.Period < minPeriod {
 				bad = append(bad, problem.Param(at+"/repetitionPeriod", fmt.Sprintf("below the minimum of %s", minPeriod)))
@@ -231,13 +336,23 @@ func Build(raw []byte, engines *analytics.Set, now time.Time, minPeriod time.Dur
 			ep.Thresholds = th
 			bad, missing = append(bad, tbad...), append(missing, tmissing...)
 		}
+		if u, ok := engine.(analytics.Unavailable); ok && len(bad) == 0 && len(missing) == 0 {
+			if code, _ := u.SubscriptionUnavailable(ep.Query); code != "" {
+				p.Failed = append(p.Failed, gen.FailureEventInfo{Event: es.Event, FailureCode: code})
+				continue
+			}
+		}
 		p.Events = append(p.Events, ep)
 	}
 	switch {
 	case len(missing) > 0:
 		return nil, problem.New(http.StatusBadRequest, problem.MandatoryIEMissing, "mandatory IEs are missing", missing...)
 	case len(bad) > 0:
-		return nil, problem.New(http.StatusBadRequest, problem.OptionalIEIncorrect,
+		cause := problem.OptionalIEIncorrect
+		if mandatoryIE(bad, mandatory) {
+			cause = problem.MandatoryIEIncorrect // one cause per answer: the mandatory one
+		}
+		return nil, problem.New(http.StatusBadRequest, cause,
 			"the request asks for what this NWDAF does not provide", bad...)
 	}
 	return p, nil
@@ -262,6 +377,19 @@ func asPeriod(err error, pe **analytics.PeriodError) bool {
 		*pe = v
 	}
 	return ok
+}
+
+// durationSec converts a DurationSec checking the raw integer first: a value whose nanoseconds do
+// not fit a time.Duration saturates to the largest Duration (it is longer than any window and is
+// refused as such) instead of wrapping to an arbitrary, possibly valid, duration.
+func durationSec(v gen.DurationSec) time.Duration {
+	if v > math.MaxInt64/int(time.Second) {
+		return time.Duration(math.MaxInt64)
+	}
+	if v < math.MinInt64/int(time.Second) {
+		return time.Duration(math.MinInt64)
+	}
+	return time.Duration(v) * time.Second
 }
 
 // queryOf returns the target filters of an event subscription.
@@ -292,10 +420,43 @@ func queryOf(es gen.EventSubscription) analytics.Query {
 		q.LevelThreshold = &v
 	}
 	q.AnySlice = es.AnySlice != nil && *es.AnySlice
+	if es.ExcepRequs != nil {
+		for _, ex := range *es.ExcepRequs {
+			q.Exceptions = append(q.Exceptions, ex.ExcepId)
+		}
+	}
+	if es.Dnns != nil {
+		q.Dnns = append(q.Dnns, *es.Dnns...)
+	}
+	if es.ExptUeBehav != nil && es.ExptUeBehav.PeriodicTime != nil {
+		q.PeriodicTime = durationSec(*es.ExptUeBehav.PeriodicTime)
+	}
+	if es.NetworkArea != nil && es.NetworkArea.Tais != nil {
+		q.Tais = *es.NetworkArea.Tais
+	}
+	if es.NwPerfRequs != nil {
+		for _, r := range *es.NwPerfRequs {
+			q.NwPerfTypes = append(q.NwPerfTypes, r.NwPerfType)
+		}
+	}
 	if es.ExtraReportReq != nil && es.ExtraReportReq.MaxObjectNbr != nil {
 		q.MaxObjects = *es.ExtraReportReq.MaxObjectNbr
 	}
 	return q
+}
+
+// mandatoryIE reports whether an invalidParams entry is, or lies inside, one of the mandatory IEs
+// (TS 29.500 V18.10.0 Table 5.2.7.2-1: MANDATORY_IE_INCORRECT for a semantically incorrect
+// mandatory IE, OPTIONAL_IE_INCORRECT for an optional one).
+func mandatoryIE(bad []gen.InvalidParam, mandatory []string) bool {
+	for _, b := range bad {
+		for _, m := range mandatory {
+			if b.Param == m || strings.HasPrefix(b.Param, m+"/") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // thresholds returns the thresholds of a threshold-based event: nfLoadLvlThds entries with
@@ -357,4 +518,17 @@ func thresholds(es gen.EventSubscription, re rawEvent, at string) ([]analytics.T
 		bad = append(bad, problem.Param(at+"/notificationMethod", "threshold-based reporting is not supported for "+string(es.Event)))
 	}
 	return out, bad, missing
+}
+
+// negotiated is what the consumer offers of the features this NWDAF supports with engines (an
+// offer that is not hexadecimal was refused before).
+func negotiated(offer *string, engines *analytics.Set) features.Set {
+	if offer == nil {
+		return features.Set{}
+	}
+	set, err := features.Parse(*offer)
+	if err != nil {
+		return features.Set{}
+	}
+	return set.Intersect(engines.SupportedFeatures())
 }

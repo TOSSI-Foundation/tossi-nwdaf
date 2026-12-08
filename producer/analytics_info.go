@@ -11,14 +11,18 @@ package producer
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics/accuracy"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/features"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/extensible"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/problem"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/logger"
@@ -44,6 +48,9 @@ type AnalyticsQuery struct {
 	EventFilter       *gen.EventFilter
 	TgtUe             *gen.TargetUeInformation
 	SupportedFeatures features.Set
+	// SupportedFeaturesGiven: supported-features was in the query (AnalyticsData.suppFeat is
+	// then answered, TS 29.520 V18.15.0 Table 5.2.6.2.2-1 and TS 29.500 V18.10.0 clause 6.6.4).
+	SupportedFeaturesGiven bool
 	// The attribute names present in each JSON-encoded parameter, to reject the ones the
 	// engine does not support rather than ignore them.
 	AnaReqKeys, EventFilterKeys, TgtUeKeys []string
@@ -92,12 +99,28 @@ func (p *Producer) Analytics(rawQuery string) Answer {
 		return problemAnswer(phase1)
 	}
 	event := string(q.EventID)
+	if f, gated := analytics.RequiredFeature(engine.Event()); gated &&
+		!analytics.InfoFeatures(q.SupportedFeatures).Intersect(p.engines.SupportedFeatures()).Has(f) {
+		// The feature is not supported for this request (TS 29.500 V18.10.0 clause 6.6.2): the
+		// analytics is not provided, answered as for an event-id this NWDAF does not support.
+		p.observe(event, "rejected")
+		return problemAnswer(problem.New(http.StatusBadRequest, problem.MandatoryQueryParamIncorrect,
+			"the requested analytics is not supported for this request: its feature is not in supported-features",
+			problem.Param(ParamEventID, fmt.Sprintf("%s: %s (feature %d of Nnwdaf_AnalyticsInfo) not in supported-features",
+				ReasonAnalyticsNotSupported, featureName[f], analytics.InfoNumber(f)))))
+	}
 	query, pd := p.analyticsQuery(engine, q)
 	if pd != nil {
 		p.observe(event, "rejected")
 		return problemAnswer(pd)
 	}
-	res, err := engine.Compute(query)
+	var res analytics.Result
+	var err error
+	if query.Prediction {
+		res, err = engine.(analytics.Predictor).Predict(query)
+	} else {
+		res, err = engine.Compute(query)
+	}
 	switch {
 	case errors.Is(err, analytics.ErrUnavailable):
 		p.observe(event, "unavailable")
@@ -112,6 +135,10 @@ func (p *Producer) Analytics(rawQuery string) Answer {
 	}
 	now := p.clock.Now().UTC()
 	start, expiry := query.Window.Start.UTC(), query.Window.End.UTC()
+	if query.Prediction {
+		// The validity period of the predictions (TS 29.520 AnalyticsData NOTE 4).
+		start, expiry = res.Valid.Start.UTC(), res.Valid.End.UTC()
+	}
 	data := gen.AnalyticsData{Start: &start, Expiry: &expiry, TimeStampGen: &now}
 	if len(res.NfLoad) > 0 {
 		data.NfLoadLevelInfos = &res.NfLoad
@@ -122,17 +149,71 @@ func (p *Producer) Analytics(rawQuery string) Answer {
 	if len(res.Nsi) > 0 {
 		data.NsiLoadLevelInfos = &res.Nsi
 	}
+	if len(res.NwPerf) > 0 {
+		data.NwPerfs = &res.NwPerf
+	}
+	if len(res.Abnormal) > 0 {
+		data.AbnorBehavrs = &res.Abnormal
+	}
 	if q.AnaReq != nil {
 		data.AnaMetaInfo = metaInfo(q.AnaReq.AnaMeta, res)
+	}
+	if query.Features.Has(analytics.FeatureAnalyticsAccuracy) && q.EventFilter != nil && q.EventFilter.AccuReq != nil {
+		// Shall be provided when requested (TS 29.520 Table 5.2.6.2.2-1); left out while fewer
+		// than minNum predictions were evaluated: the accuracy is not known yet.
+		data.AccuInfo = accuracy.AccuracyInfo(p.accuracy, res.Models, q.EventFilter.AccuReq)
+	}
+	if q.SupportedFeaturesGiven {
+		// The features supported for this request, in the AnalyticsInfo numbering; "0" when none.
+		set := analytics.InfoNumbering(query.Features).String()
+		if set == "" {
+			set = "0"
+		}
+		data.SuppFeat = &set
 	}
 	p.observe(event, "ok")
 	return Answer{Status: http.StatusOK, Body: data}
 }
 
+// tgtUeRequired are the events whose request must identify the target UEs in "tgt-ue" (TS 29.520
+// V18.15.0 clause 4.3.2.2.2: "it shall provide: 1) identification of target UE(s) ... in the
+// "tgt-ue" attribute" for NF_LOAD, NETWORK_PERFORMANCE and ABNORMAL_BEHAVIOUR).
+var tgtUeRequired = map[gen.EventId]bool{
+	gen.EventIdNFLOAD:             true,
+	gen.EventIdNETWORKPERFORMANCE: true,
+	gen.EventIdABNORMALBEHAVIOUR:  true,
+}
+
+// mandatoryParam reports whether an invalidParams entry belongs to a query parameter that is
+// mandatory, or conditional but required, for this request: the event-filter of an engine that
+// requires one (analytics.SelectorChecker) and the tgt-ue of tgtUeRequired. TS 29.500 V18.10.0
+// Table 5.2.7.2-1 answers a semantically incorrect value of such a parameter with
+// MANDATORY_QUERY_PARAM_INCORRECT, of an optional one with OPTIONAL_QUERY_PARAM_INCORRECT.
+func mandatoryParam(param string, engine analytics.Engine, event gen.EventId) bool {
+	_, filterRequired := engine.(analytics.SelectorChecker)
+	switch {
+	case param == ParamEventFilter || strings.HasPrefix(param, ParamEventFilter+"/"):
+		return filterRequired
+	case param == ParamTgtUe || strings.HasPrefix(param, ParamTgtUe+"/"):
+		return tgtUeRequired[event]
+	}
+	return false
+}
+
 // analyticsQuery turns the checked parameters into an engine query.
 func (p *Producer) analyticsQuery(engine analytics.Engine, q *AnalyticsQuery) (analytics.Query, *gen.ProblemDetails) {
+	if q.TgtUe == nil && tgtUeRequired[q.EventID] {
+		return analytics.Query{}, problem.New(http.StatusBadRequest, problem.MandatoryQueryParamMissing,
+			"tgt-ue is required for "+string(q.EventID),
+			problem.Param(ParamTgtUe, "required: identification of the target UEs (anyUe=true)"))
+	}
 	var bad []gen.InvalidParam
-	for _, k := range unsupportedKeys(q.EventFilterKeys, engine.EventFilters()) {
+	filters := engine.EventFilters()
+	accuracyOn := analytics.InfoFeatures(q.SupportedFeatures).Intersect(p.engines.SupportedFeatures()).Has(analytics.FeatureAnalyticsAccuracy)
+	if accuracyOn {
+		filters = append(append([]string(nil), filters...), "accuReq")
+	}
+	for _, k := range unsupportedKeys(q.EventFilterKeys, filters) {
 		bad = append(bad, problem.Param(ParamEventFilter+"/"+k, "not supported for "+string(q.EventID)))
 	}
 	for _, k := range unsupportedKeys(q.AnaReqKeys, supportedAnaReq) {
@@ -150,8 +231,41 @@ func (p *Producer) analyticsQuery(engine analytics.Engine, q *AnalyticsQuery) (a
 			bad = append(bad, gen.InvalidParam{Param: param, Reason: p.Reason})
 		}
 	}
+	if accuracyOn && q.EventFilter != nil {
+		for _, b := range accuracy.CheckReq(q.EventFilter.AccuReq, true) {
+			b.Param = strings.TrimSuffix(ParamEventFilter+"/accuReq/"+b.Param, "/")
+			bad = append(bad, b)
+		}
+	}
+	// A mandatory target selector missing is reported on its own, with the TS 29.500 cause for a
+	// conditional-but-required query parameter: absent, or present without the selector.
+	if sc, ok := engine.(analytics.SelectorChecker); ok && len(bad) == 0 {
+		if missing := sc.MissingSelector(q.EventFilterAttrs); len(missing) > 0 {
+			cause := problem.MandatoryQueryParamIncorrect
+			if q.EventFilterAttrs == nil {
+				cause = problem.MandatoryQueryParamMissing
+			}
+			params := make([]gen.InvalidParam, 0, len(missing))
+			for _, m := range missing {
+				param := ParamEventFilter
+				if m.Param != "" {
+					param += "/" + m.Param
+				}
+				params = append(params, gen.InvalidParam{Param: param, Reason: m.Reason})
+			}
+			return analytics.Query{}, problem.New(http.StatusBadRequest, cause,
+				"the event-filter lacks information required for "+string(q.EventID), params...)
+		}
+	}
 	if len(bad) > 0 {
-		return analytics.Query{}, problem.New(http.StatusBadRequest, problem.OptionalQueryParamIncorrect,
+		cause := problem.OptionalQueryParamIncorrect
+		for _, b := range bad {
+			if mandatoryParam(b.Param, engine, q.EventID) {
+				cause = problem.MandatoryQueryParamIncorrect // one cause per answer: the mandatory one
+				break
+			}
+		}
+		return analytics.Query{}, problem.New(http.StatusBadRequest, cause,
 			"the request asks for what this NWDAF does not provide", bad...)
 	}
 	var start, end *time.Time
@@ -162,11 +276,28 @@ func (p *Producer) analyticsQuery(engine analytics.Engine, q *AnalyticsQuery) (a
 			query.MaxObjects = *q.AnaReq.MaxObjectNbr
 		}
 	}
-	w, err := analytics.TargetPeriod(start, end, p.clock.Now(), p.window, p.instant)
+	w, prediction, err := analytics.ResolvePeriod(start, end, p.clock.Now(), p.window, p.instant)
 	if err != nil {
 		return analytics.Query{}, periodProblem(err, ParamAnaReq)
 	}
-	query.Window = w
+	if pe, ok := engine.(analytics.Predictor); prediction && (!ok || !pe.Predicts()) {
+		return analytics.Query{}, periodProblem(&analytics.PeriodError{
+			Reason: "the period is in the future: predictions are not provided for " + string(q.EventID),
+		}, ParamAnaReq)
+	}
+	if h, ok := engine.(analytics.Horizoned); prediction && ok && h.Horizon() > 0 && w.Start.After(p.clock.Now().Add(h.Horizon())) {
+		return analytics.Query{}, periodProblem(&analytics.PeriodError{
+			Reason: fmt.Sprintf("the period starts beyond the prediction horizon (%s)", h.Horizon()),
+		}, ParamAnaReq)
+	}
+	if !prediction && accuracyOn && q.EventFilter != nil && q.EventFilter.AccuReq != nil {
+		return analytics.Query{}, problem.New(http.StatusBadRequest, problem.OptionalQueryParamIncorrect,
+			"accuracy information is provided for predictions only",
+			problem.Param(ParamEventFilter+"/accuReq", "the analytics target period is not in the future"))
+	}
+	query.Window, query.Prediction = w, prediction
+	// supported-features uses the AnalyticsInfo numbering (TS 29.520 Table 5.2.8-1).
+	query.Features = analytics.InfoFeatures(q.SupportedFeatures).Intersect(p.engines.SupportedFeatures())
 	if f := q.EventFilter; f != nil {
 		query.NfTypes = deref(f.NfTypes)
 		query.NfInstanceIDs = deref(f.NfInstanceIds)
@@ -177,6 +308,16 @@ func (p *Producer) analyticsQuery(engine analytics.Engine, q *AnalyticsQuery) (a
 		}
 		query.AnySlice = f.AnySlice != nil && *f.AnySlice
 		query.Subsets = deref(f.ListOfAnaSubsets)
+		if f.NetworkArea != nil {
+			query.Tais = deref(f.NetworkArea.Tais)
+		}
+		query.NwPerfTypes = deref(f.NwPerfTypes)
+	}
+	if pq, ok := engine.(analytics.QueryPredictor); prediction && ok {
+		if why := pq.PredictsQuery(query); why != "" {
+			return analytics.Query{}, problem.New(http.StatusBadRequest, problem.OptionalQueryParamIncorrect, why,
+				problem.Param(ParamEventFilter+"/nwPerfTypes", why))
+		}
 	}
 	return query, nil
 }
@@ -266,13 +407,16 @@ func (p *Producer) GetAnalytics(rawQuery string) *gen.ProblemDetails {
 		return pd
 	}
 	if !p.registry.SupportsAnalytics(q.EventID) {
-		logger.ProducerLog.Debugw("Nnwdaf_AnalyticsInfo_Request rejected not supported", "event_id", q.EventID)
+		logger.ProducerLog.Debugf("Nnwdaf_AnalyticsInfo_Request rejected: event-id %q not supported", q.EventID)
 		return problem.New(http.StatusBadRequest, problem.MandatoryQueryParamIncorrect,
 			"the requested analytics is not supported by this NWDAF",
 			problem.Param(ParamEventID, ReasonAnalyticsNotSupported))
 	}
 	return notImplemented("providing analytics")
 }
+
+// featureName names the gated features (Nnwdaf_EventsSubscription numbering) in answers.
+var featureName = map[int]string{analytics.FeatureAbnormalBehaviour: "AbnormalBehaviour"}
 
 // ParseAnalyticsQuery decodes and checks the GET /analytics query; see GetAnalytics for
 // the errors.
@@ -305,8 +449,10 @@ func ParseAnalyticsQuery(rawQuery string) (*AnalyticsQuery, *gen.ProblemDetails)
 			format = append(format, problem.Param(jp.name, "given more than once"))
 			continue
 		}
+		// Members no Rel-18 schema defines are ignored (TS 29.500 V18.10.0 clauses 6.6.2, 6.6.3).
+		value, _ := extensible.Prune([]byte(vs[0]), reflect.TypeOf(jp.into).Elem())
 		var keys map[string]json.RawMessage
-		if decodeErr := json.Unmarshal([]byte(vs[0]), jp.into); decodeErr != nil || json.Unmarshal([]byte(vs[0]), &keys) != nil {
+		if decodeErr := json.Unmarshal(value, jp.into); decodeErr != nil || json.Unmarshal(value, &keys) != nil {
 			format = append(format, problem.Param(jp.name, "not a JSON-encoded value of the parameter's type"))
 			continue
 		}
@@ -347,7 +493,7 @@ func ParseAnalyticsQuery(rawQuery string) (*AnalyticsQuery, *gen.ProblemDetails)
 				"supported-features is not a hexadecimal supportedFeatures value",
 				problem.Param(ParamSupportedFeatures, "not hexadecimal, or given more than once"))
 		}
-		q.SupportedFeatures = set
+		q.SupportedFeatures, q.SupportedFeaturesGiven = set, true
 	}
 
 	if len(ids) > 1 || strings.TrimSpace(ids[0]) == "" {

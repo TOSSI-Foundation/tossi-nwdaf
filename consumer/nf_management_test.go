@@ -78,12 +78,12 @@ func TestBuildNFProfileWithFQDN(t *testing.T) {
 }
 
 func TestBuildNFProfileWithIPv4(t *testing.T) {
-	p := BuildNFProfile(parse(t, ", registerIPv4: 10.42.0.17"))
-	if p.Fqdn != nil || p.Ipv4Addresses == nil || (*p.Ipv4Addresses)[0] != "10.42.0.17" {
+	p := BuildNFProfile(parse(t, ", registerIPv4: 192.0.2.17"))
+	if p.Fqdn != nil || p.Ipv4Addresses == nil || (*p.Ipv4Addresses)[0] != "192.0.2.17" {
 		t.Errorf("address: fqdn=%v ipv4=%v", p.Fqdn, p.Ipv4Addresses)
 	}
 	for _, s := range *p.NfServiceList {
-		if s.Fqdn != nil || (*s.IpEndPoints)[0].Ipv4Address == nil || *(*s.IpEndPoints)[0].Ipv4Address != "10.42.0.17" {
+		if s.Fqdn != nil || (*s.IpEndPoints)[0].Ipv4Address == nil || *(*s.IpEndPoints)[0].Ipv4Address != "192.0.2.17" {
 			t.Errorf("%s endpoint for an IPv4 address: %+v", s.ServiceName, s)
 		}
 	}
@@ -125,5 +125,47 @@ configuration:
 	}
 	if got := *info.EventIds; len(got) != 2 || got[0] != gen.EventIdNFLOAD || got[1] != gen.EventIdLOADLEVELINFORMATION {
 		t.Errorf("eventIds %v", got)
+	}
+}
+
+// TestNFServicesAdvertiseFeatures: each Nnwdaf service registers the features it negotiates (TS
+// 29.500 V18.10.0 clause 6.6.2), AbnormalBehaviour (EventsSubscription 5, AnalyticsInfo 6) only
+// with ABNORMAL_BEHAVIOUR configured, AnalyticsAccuracy
+// (EventsSubscription 47, AnalyticsInfo 36) always; the profile still conforms to TS 29.510.
+func TestNFServicesAdvertiseFeatures(t *testing.T) {
+	for name, tc := range map[string]struct{ analytics, evts, ana string }{
+		"no engine":       {"", "4000000025c0", "800001384"},
+		"NF_LOAD":         {"  analytics:\n    engines: [NF_LOAD]\n", "4000000025c0", "800001384"},
+		"with abnormal":   {"  analytics:\n    engines: [NF_LOAD, ABNORMAL_BEHAVIOUR]\n", "4000000025d0", "8000013a4"},
+		"abnormal (only)": {"  analytics:\n    engines: [ABNORMAL_BEHAVIOUR]\n", "4000000025d0", "8000013a4"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("NF_ID", "")
+			cfg, err := factory.Parse([]byte(`
+info: {version: 1.0.0}
+configuration:
+  plmnList: [{mcc: "001", mnc: "01"}]
+  nrfUri: https://nrf:29510
+  sbi: {scheme: http}
+  dataCollection:
+    amf:
+      anyUe: true
+      events:
+        - {type: LOCATION_REPORT, locationFilters: [CELL_ID]}
+`+tc.analytics), "test.yaml")
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := map[gen.ServiceName]string{gen.ServiceNameNnwdafEventssubscription: tc.evts, gen.ServiceNameNnwdafAnalyticsinfo: tc.ana}
+			p := BuildNFProfile(cfg.Configuration)
+			if p.NfServiceList == nil || len(*p.NfServiceList) != len(want) {
+				t.Fatalf("nfServiceList %v", p.NfServiceList)
+			}
+			for _, s := range *p.NfServiceList {
+				if s.SupportedFeatures == nil || *s.SupportedFeatures != want[s.ServiceName] {
+					t.Errorf("%s supportedFeatures %v, want %s", s.ServiceName, s.SupportedFeatures, want[s.ServiceName])
+				}
+			}
+		})
 	}
 }

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics/accuracy"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/clock"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/problem"
@@ -39,6 +40,7 @@ type Producer struct {
 	window   time.Duration
 	instant  time.Duration
 	recorder Recorder
+	accuracy accuracy.Tallier // nil: no analytics accuracy information
 }
 
 // Recorder counts analytics requests by event and result (metrics.Metrics implements it).
@@ -60,6 +62,8 @@ type Options struct {
 	DefaultWindow    time.Duration
 	InstantTolerance time.Duration
 	Recorder         Recorder
+	// Accuracy is the source of the analytics accuracy information (event-filter accuReq).
+	Accuracy accuracy.Tallier
 }
 
 // New returns a Producer that asks registry which analytics are supported, without
@@ -78,7 +82,7 @@ func NewWithEngines(o Options) *Producer {
 	if o.Engines != nil {
 		p.registry, p.engines = o.Engines, o.Engines
 	}
-	p.subs, p.recorder, p.subsRoot = o.Subscriptions, o.Recorder, o.SubscriptionsURI
+	p.subs, p.recorder, p.subsRoot, p.accuracy = o.Subscriptions, o.Recorder, o.SubscriptionsURI, o.Accuracy
 	if o.Clock != nil {
 		p.clock = o.Clock
 	}

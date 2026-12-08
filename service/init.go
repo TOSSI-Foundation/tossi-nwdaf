@@ -4,12 +4,13 @@
 //
 
 // Package service wires the NWDAF together, following the TossiCore pattern
-// (tossi-amf/service): Initialize loads the configuration and log levels,
+// (omec-project/amf/service): Initialize loads the configuration and log levels,
 // Run serves the network function until it is told to stop.
 package service
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 
 	"github.com/TOSSI-Foundation/tossi-nwdaf/factory"
@@ -22,9 +23,8 @@ type NWDAF struct{}
 
 var nwdafCli = []cli.Flag{
 	&cli.StringFlag{
-		Name:     "cfg",
-		Usage:    "nwdaf config file",
-		Required: true,
+		Name:  "cfg",
+		Usage: "nwdaf config file (required)",
 	},
 }
 
@@ -35,6 +35,10 @@ func (*NWDAF) GetCliCmd() []cli.Flag {
 // Initialize loads and validates the configuration file named by -cfg and applies
 // the log levels it sets.
 func (*NWDAF) Initialize(_ context.Context, c *cli.Command) error {
+	// Not Required on the flag: that would also be enforced for the subcommands.
+	if c.String("cfg") == "" {
+		return errors.New("-cfg <nwdaf_config_file.yaml> is required")
+	}
 	absPath, err := filepath.Abs(c.String("cfg"))
 	if err != nil {
 		return err
@@ -49,7 +53,7 @@ func (*NWDAF) Initialize(_ context.Context, c *cli.Command) error {
 
 func setLogLevel(cfg *utilLogger.Logger) {
 	if cfg == nil {
-		logger.InitLog.Warnw("No log level in the configuration: using the default")
+		logger.InitLog.Warnln("NWDAF config without log level setting")
 		return
 	}
 	utilLogger.ApplyLogSetting("NWDAF", cfg.NWDAF, logger.InitLog, logger.SetLogLevel)
