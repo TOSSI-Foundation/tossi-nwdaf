@@ -27,6 +27,7 @@ import (
 
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/hand"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/testids"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/test/spec"
 	"github.com/getkin/kin-openapi/openapi3"
 )
@@ -85,7 +86,7 @@ var cases = []contractCase{
 	{"common/problem_subscription_not_found.json", common, sProblemDetails, ptr[gen.ProblemDetails](), ptr[hand.ProblemDetails]()},
 	{"amf/create_subscription_anyue.json", namf, "AmfCreateEventSubscription", ptr[gen.AmfCreateEventSubscription](), ptr[hand.AmfCreateEventSubscription]()},
 	{"amf/created_subscription_with_reports.json", namf, sAmfCreated, ptr[gen.AmfCreatedEventSubscription](), ptr[hand.AmfCreatedEventSubscription]()},
-	{"amf/created_subscription_bare_id.json", namf, sAmfCreated, ptr[gen.AmfCreatedEventSubscription](), ptr[hand.AmfCreatedEventSubscription]()},
+	{"amf/created_subscription_sdcore_bare_id.json", namf, sAmfCreated, ptr[gen.AmfCreatedEventSubscription](), ptr[hand.AmfCreatedEventSubscription]()},
 	{"amf/event_notification_registration.json", namf, sAmfNotification, ptr[gen.AmfEventNotification](), ptr[hand.AmfEventNotification]()},
 	{"amf/event_notification_connectivity.json", namf, sAmfNotification, ptr[gen.AmfEventNotification](), ptr[hand.AmfEventNotification]()},
 	{"amf/update_option_expiry_item.json", namf, "AmfUpdateEventOptionItem", ptr[gen.AmfUpdateEventOptionItem](), ptr[hand.AmfUpdateEventOptionItem]()},
@@ -116,9 +117,9 @@ var negatives = []negativeCase{
 	{"common/patchitem_missing_path.json", common, sPatchItem},
 	// Messages shaped like those the TossiCore NRF/AMF send. They violate the 3GPP
 	// schema, which is why the NWDAF must decode inbound data leniently.
-	{"core/nfprofile_short_fqdn.json", nfm, sNFProfile},
-	{"core/subscriptiondata_uuid_subscription_id.json", nfm, sSubscriptionData},
-	{"core/notificationdata_registered_without_profile.json", nfm, sNotificationData},
+	{"sdcore/nfprofile_short_fqdn.json", nfm, sNFProfile},
+	{"sdcore/subscriptiondata_uuid_subscription_id.json", nfm, sSubscriptionData},
+	{"sdcore/notificationdata_registered_without_profile.json", nfm, sNotificationData},
 }
 
 // ---- 3GPP schema loading ----------------------------------------------------
@@ -136,7 +137,8 @@ func readFixture(t *testing.T, path string) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return b
+	// UE identifiers are filled in at run time: the committed fixtures hold placeholders.
+	return testids.Fill(b)
 }
 
 // ---- tests ------------------------------------------------------------------
@@ -282,11 +284,11 @@ func walk(path string, a, b any, lost, changed *[]string) {
 	}
 }
 
-// TestDecodeTossiCorePascalCaseProfile checks an interop assumption: the TossiCore NRF returns NF
+// TestDecodeSDCorePascalCaseProfile checks an interop assumption: the TossiCore NRF returns NF
 // profiles serialised from an untagged struct, i.e. with Go field names ("NfInstanceId")
 // instead of the 3GPP names ("nfInstanceId"). encoding/json matches keys case-insensitively,
 // so the tagged types still read them.
-func TestDecodeTossiCorePascalCaseProfile(t *testing.T) {
+func TestDecodeSDCorePascalCaseProfile(t *testing.T) {
 	const body = `{"NfInstanceId":"8f2b9c1e-7d3a-4e5f-9a0b-1c2d3e4f5a6b","NfType":"AMF",` +
 		`"NfStatus":"REGISTERED","HeartBeatTimer":60,"Fqdn":"amf",` +
 		`"PlmnList":[{"mcc":"001","mnc":"01"}]}`

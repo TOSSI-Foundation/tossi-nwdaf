@@ -19,7 +19,7 @@ import (
 // sends against SubscriptionData of the original TS 29.510 YAML.
 func TestStatusSubscriptionConformsToTS29510(t *testing.T) {
 	for _, nfType := range []gen.NFType{gen.NFTypeAMF, gen.NFTypeSMF} {
-		sub, err := consumer.StatusSubscriptionRequest(nfType, "http://10.42.0.17:29510/nnwdaf-callback/v1/nf-status-notify",
+		sub, err := consumer.StatusSubscriptionRequest(nfType, "http://192.0.2.17:29510/nnwdaf-callback/v1/nf-status-notify",
 			"72874f82-aeb4-5e55-82b9-4707e6c33e61", time.Date(2026, 10, 19, 0, 0, 0, 0, time.UTC))
 		if err != nil {
 			t.Fatal(err)

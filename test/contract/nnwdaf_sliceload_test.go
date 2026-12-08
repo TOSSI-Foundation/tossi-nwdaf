@@ -105,7 +105,27 @@ func TestSliceLoadAnalyticsConformsToTS29520(t *testing.T) {
 		cause  string
 		want   map[string]int // S-NSSAI key → level
 	}{
-		{"all slices", analyticsQuery("event-id", "LOAD_LEVEL_INFORMATION"), 200, "", map[string]int{sliceKeyA: 50, "2": 25}},
+		// The slices must be named (TS 23.288 V18.13.0 clause 6.3.1; TS 29.520 EventFilter NOTE 1):
+		// without an event-filter the conditional-but-required query parameter is missing, and an
+		// event-filter without snssais or anySlice=true is an incorrect value of it (TS 29.500
+		// Table 5.2.7.2-1).
+		{"slice: no event-filter", analyticsQuery("event-id", "LOAD_LEVEL_INFORMATION"), 400, problem.MandatoryQueryParamMissing, nil},
+		{
+			"slice: empty event-filter", analyticsQuery("event-id", "LOAD_LEVEL_INFORMATION", "event-filter", `{}`),
+			400, problem.MandatoryQueryParamIncorrect, nil,
+		},
+		{
+			"slice: anySlice false alone", analyticsQuery("event-id", "LOAD_LEVEL_INFORMATION", "event-filter", `{"anySlice": false}`),
+			400, problem.MandatoryQueryParamIncorrect, nil,
+		},
+		{
+			"empty snssais", analyticsQuery("event-id", "LOAD_LEVEL_INFORMATION", "event-filter", `{"snssais": []}`),
+			400, problem.MandatoryQueryParamIncorrect, nil,
+		},
+		{
+			"snssais not a list", analyticsQuery("event-id", "LOAD_LEVEL_INFORMATION", "event-filter", `{"snssais": {"sst": 1}}`),
+			400, "", nil,
+		},
 		{
 			"anySlice", analyticsQuery("event-id", "LOAD_LEVEL_INFORMATION", "event-filter", `{"anySlice": true}`), 200, "",
 			map[string]int{sliceKeyA: 50, "2": 25},
@@ -120,8 +140,8 @@ func TestSliceLoadAnalyticsConformsToTS29520(t *testing.T) {
 			204, "", nil,
 		},
 		{
-			"NF filter not supported for slices", analyticsQuery("event-id", "LOAD_LEVEL_INFORMATION", "event-filter", `{"nfTypes": ["SMF"]}`),
-			400, problem.OptionalQueryParamIncorrect, nil,
+			"NF filter not supported for slices", analyticsQuery("event-id", "LOAD_LEVEL_INFORMATION", "event-filter", `{"anySlice": true, "nfTypes": ["SMF"]}`),
+			400, problem.MandatoryQueryParamIncorrect, nil,
 		},
 		{"SLICE_LOAD_LEVEL is not an EventId", analyticsQuery("event-id", "SLICE_LOAD_LEVEL"), 400, problem.MandatoryQueryParamIncorrect, nil},
 	} {
@@ -305,6 +325,54 @@ func TestSliceCollectorRequestsAndCallback(t *testing.T) {
 				t.Errorf("cause %q, want %q", deref(pd.Cause), tc.cause)
 			}
 			mustValid(t, common, sProblemDetails, pd)
+		})
+	}
+}
+
+// TestSliceLoadSubscriptionSliceSelector: a SLICE_LOAD_LEVEL subscription must name its slices
+// (TS 23.288 V18.13.0 clause 6.3.1; TS 29.520 EventSubscription NOTE 1: "snssais" (snssaia in the
+// Rel-18 YAML) or "anySlice" set to true). Missing: 400 MANDATORY_IE_MISSING naming snssaia; an
+// empty list: 400 OPTIONAL_IE_INCORRECT; named: 201. Every answer conforms to the Rel-18 YAML.
+func TestSliceLoadSubscriptionSliceSelector(t *testing.T) {
+	const a = "/eventSubscriptions/0"
+	collection := evRoot + subscriptionsTemplate
+	for _, tc := range []struct {
+		name, event string
+		status      int
+		cause       string
+		param       string
+	}{
+		{"snssaia list", `{"event": "SLICE_LOAD_LEVEL", "snssaia": [{"sst": 1, "sd": "010203"}], "loadLevelThreshold": 40}`, 201, "", ""},
+		{"anySlice true", `{"event": "SLICE_LOAD_LEVEL", "anySlice": true, "loadLevelThreshold": 40}`, 201, "", ""},
+		{"no slice", `{"event": "SLICE_LOAD_LEVEL", "loadLevelThreshold": 40}`, 400, problem.MandatoryIEMissing, a + "/snssaia"},
+		{"subscription: anySlice false alone", `{"event": "SLICE_LOAD_LEVEL", "anySlice": false, "loadLevelThreshold": 40}`, 400, problem.MandatoryIEMissing, a + "/snssaia"},
+		{
+			"periodic, no slice", `{"event": "SLICE_LOAD_LEVEL", "notificationMethod": "PERIODIC", "repetitionPeriod": 60}`,
+			400, problem.MandatoryIEMissing, a + "/snssaia",
+		},
+		{"empty snssaia", `{"event": "SLICE_LOAD_LEVEL", "snssaia": [], "loadLevelThreshold": 40}`, 400, problem.MandatoryIEIncorrect, a + "/snssaia"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sf := sliceEngine(t) // its own store: the fixture's subscription IDs repeat
+			ctx, cancel := context.WithCancel(t.Context())
+			go sf.mgr.Run(ctx)
+			t.Cleanup(func() { cancel(); <-sf.mgr.Done() })
+			f := &nfLoadFixture{e: sf.e}
+			body := `{"eventSubscriptions": [` + tc.event + `], "notificationURI": "` + notifyTo + `", "notifCorrId": "s1"}`
+			w := f.serve(t, http.MethodPost, collection, body)
+			if w.Code != tc.status {
+				t.Fatalf("status %d, want %d: %s", w.Code, tc.status, w.Body)
+			}
+			in := yamlInput(t, spec.NnwdafEvents, subscriptionsTemplate, http.MethodPost, collection, jsonCT, body)
+			if err := checkResponse(t, in, w.Code, w.Header(), w.Body.Bytes()); err != nil {
+				t.Fatalf("response does not conform: %v\n%s", err, w.Body)
+			}
+			if tc.cause != "" {
+				cause, params := invalidParams(t, w.Body.Bytes())
+				if cause != tc.cause || !params[tc.param] || len(params) != 1 {
+					t.Errorf("cause %q, invalidParams %v; want %s naming only %s", cause, params, tc.cause, tc.param)
+				}
+			}
 		})
 	}
 }

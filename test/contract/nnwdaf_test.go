@@ -62,6 +62,10 @@ const (
 		` "notificationURI": "https://consumer.example.org/nwdaf-notify", "notifCorrId": "c1"}`
 )
 
+// anyUeTarget is the tgt-ue of an any-UE request, mandatory for NF_LOAD, NETWORK_PERFORMANCE and
+// ABNORMAL_BEHAVIOUR (TS 29.520 V18.15.0 clause 4.3.2.2.2).
+const anyUeTarget = `{"anyUe": true}`
+
 func analyticsQuery(kv ...string) string {
 	v := url.Values{}
 	for i := 0; i < len(kv); i += 2 {
@@ -91,7 +95,7 @@ func TestNnwdafConformsToTS29520(t *testing.T) {
 		// POST /subscriptions
 		{
 			"POST valid, event not supported", http.MethodPost, evRoot + subscriptionsTemplate, jsonCT, validSub,
-			spec.NnwdafEvents, subscriptionsTemplate, true, 400, problem.MandatoryIEIncorrect,
+			spec.NnwdafEvents, subscriptionsTemplate, true, 400, problem.UnspecifiedMsgFailure,
 			[]string{pEvent0},
 			"",
 		},
@@ -99,7 +103,7 @@ func TestNnwdafConformsToTS29520(t *testing.T) {
 			"POST several events, evtReq, supportedFeatures", http.MethodPost, evRoot + subscriptionsTemplate, jsonCT,
 			`{"eventSubscriptions": [{"event": "NF_LOAD"}, {"event": "UE_MOBILITY", "notificationMethod": "PERIODIC", "repetitionPeriod": 30}],` +
 				` "evtReq": {"immRep": true}, "notificationURI": "http://consumer.example.org/n", "supportedFeatures": "0f"}`,
-			spec.NnwdafEvents, subscriptionsTemplate, true, 400, "MANDATORY_IE_INCORRECT",
+			spec.NnwdafEvents, subscriptionsTemplate, true, 400, problem.UnspecifiedMsgFailure,
 			[]string{pEvent0, "/eventSubscriptions/1/event"},
 			"",
 		},

@@ -6,10 +6,12 @@
 package contract
 
 // Nupf_EventExposure (TS29564_Nupf_EventExposure.yaml) and the UPF's NRF profile: the NWDAF's
-// requests, and the bodies of the UPF fork (tossi-upf, pkg/nupf and pkg/nrf) as that fork's
+// requests, and the bodies of the patched TossiCore UPF (its pkg/nupf and pkg/nrf) as that UPF's
 // tests expect them byte for byte, against the pinned Rel-18 schemas.
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -31,7 +33,7 @@ func TestNupfSubscribeRequest(t *testing.T) {
 	})
 }
 
-// The UPF fork's bodies: a periodic report (pkg/nupf TestPeriodicUsageReports) and a created
+// The patched UPF's bodies: a periodic report (pkg/nupf TestPeriodicUsageReports) and a created
 // subscription with an immediate report.
 func TestNupfUPFForkBodies(t *testing.T) {
 	for _, c := range []struct{ schema, doc string }{
@@ -40,6 +42,8 @@ func TestNupfUPFForkBodies(t *testing.T) {
 			`"userDataUsageMeasurements":[{"volumeMeasurement":{"totalVolume":"50000 B","ulVolume":"10000 B","dlVolume":"40000 B",` +
 			`"totalNbOfPackets":50,"ulNbOfPackets":10,"dlNbOfPackets":40},"throughputMeasurement":{"ulThroughput":"8.000 Kbps",` +
 			`"dlThroughput":"32.000 Kbps","ulPacketThroughput":"1.000 pps","dlPacketThroughput":"4.000 pps"}}]}],"correlationId":"corr-1"}`},
+		// throughput_statistics on: the patched UPF's TestThroughputStatistics body.
+		{"NotificationData", upfStatisticsNotif},
 		{"CreatedEventSubscription", `{"subscription":{"eventList":[{"type":"USER_DATA_USAGE_MEASURES","immediateFlag":true,` +
 			`"measurementTypes":["VOLUME_MEASUREMENT"],"granularityOfMeasurement":"PER_SESSION"}],` +
 			`"eventNotifyUri":"http://nwdaf:29520/nnwdaf-callback/v1/upf-events/corr-1","notifyCorrelationId":"corr-1",` +
@@ -54,7 +58,7 @@ func TestNupfUPFForkBodies(t *testing.T) {
 			t.Errorf("UPF fork %s is not valid: %v", c.schema, err)
 		}
 	}
-	// The schema is strict where the fork's formats matter: these must be refused.
+	// The schema is strict where the patched UPF's formats matter: these must be refused.
 	item := func(ip, vol, rate string) string {
 		return `{"notificationItems":[{"eventType":"USER_DATA_USAGE_MEASURES",` + ip + `"timeStamp":"2026-10-31T12:00:10Z",` +
 			`"userDataUsageMeasurements":[{"volumeMeasurement":{"ulVolume":"` + vol + `"},"throughputMeasurement":{"ulThroughput":"` + rate + `"}}]}]}`
@@ -71,13 +75,37 @@ func TestNupfUPFForkBodies(t *testing.T) {
 	}
 }
 
-// The UPF fork's NRF profile (pkg/nrf TestRegisterProfile and TestProfileServices).
+// The patched UPF's NRF profile (pkg/nrf TestRegisterProfile and TestProfileServices).
+// upfStatisticsNotif is a report of the UPF fork with nupf_ee.throughput_statistics.
+const upfStatisticsNotif = `{"notificationItems":[{"eventType":"USER_DATA_USAGE_MEASURES","ueIpv4Addr":"192.168.100.1",` +
+	`"dnn":"internet","snssai":{"sst":1,"sd":"010203"},"timeStamp":"2026-10-31T12:00:10Z","startTime":"2026-10-31T12:00:00Z",` +
+	`"userDataUsageMeasurements":[{"throughputMeasurement":{"ulThroughput":"20.000 Kbps","dlThroughput":"1.600 Kbps",` +
+	`"ulPacketThroughput":"3.000 pps","dlPacketThroughput":"0.200 pps"},"throughputStatisticsMeasurement":{` +
+	`"ulAverageThroughput":"20.000 Kbps","dlAverageThroughput":"1.600 Kbps","ulPeakThroughput":"32.000 Kbps",` +
+	`"dlPeakThroughPut":"1.600 Kbps","ulAveragePacketThroughput":"3.000 pps","dlAveragePacketThroughput":"0.200 pps",` +
+	`"ulPeakPacketThroughput":"5.000 pps","dlPeakPacketThroughput":"0.200 pps"}}]}],"correlationId":"corr-1"}`
+
+// TestUPFStatisticsAttributeNames: the statistics attributes are exactly the YAML's (an
+// unknown name, e.g. "dlPeakThroughput", would pass the schema, which allows extra attributes).
+func TestUPFStatisticsAttributeNames(t *testing.T) {
+	d := json.NewDecoder(strings.NewReader(upfStatisticsNotif))
+	d.DisallowUnknownFields()
+	var n gen.NupfNotificationData
+	if err := d.Decode(&n); err != nil {
+		t.Fatal(err)
+	}
+	ts := (*n.NotificationItems[0].UserDataUsageMeasurements)[0].ThroughputStatisticsMeasurement
+	if ts == nil || ts.DlPeakThroughPut == nil || *ts.DlPeakThroughPut != "1.600 Kbps" || ts.UlPeakPacketThroughput == nil {
+		t.Errorf("decoded %+v", ts)
+	}
+}
+
 func TestUPFForkProfile(t *testing.T) {
 	doc := `{"nfInstanceId":"6a1b2c3d-0000-4000-8000-0000000000a1","nfType":"UPF","nfStatus":"REGISTERED",` +
 		`"plmnList":[{"mcc":"001","mnc":"01"}],"sNssais":[{"sst":1,"sd":"010203"}],"fqdn":"upf.aether-5gc.svc.cluster.local",` +
 		`"upfInfo":{"sNssaiUpfInfoList":[{"sNssai":{"sst":1,"sd":"010203"},"dnnUpfInfoList":[{"dnn":"internet"}]}],` +
-		`"interfaceUpfInfoList":[{"interfaceType":"N3","ipv4EndpointAddresses":["192.168.252.3"]},` +
-		`{"interfaceType":"N6","ipv4EndpointAddresses":["192.168.250.3"]}]},` +
+		`"interfaceUpfInfoList":[{"interfaceType":"N3","ipv4EndpointAddresses":["203.0.113.3"]},` +
+		`{"interfaceType":"N6","ipv4EndpointAddresses":["203.0.113.4"]}]},` +
 		`"nfServiceList":{"nupf-ee":{"serviceInstanceId":"nupf-ee","serviceName":"nupf-ee","versions":[{"apiVersionInUri":"v1",` +
 		`"apiFullVersion":"1.3.0"}],"scheme":"http","nfServiceStatus":"REGISTERED","fqdn":"upf.aether-5gc.svc.cluster.local",` +
 		`"ipEndPoints":[{"port":8080}]}}}`

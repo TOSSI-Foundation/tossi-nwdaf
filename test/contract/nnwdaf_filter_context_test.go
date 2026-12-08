@@ -5,11 +5,11 @@
 
 package contract
 
-// Defect N6 (V1 readiness review): a target attribute defined only in one context must be rejected
-// in the other, not accepted and ignored (rule C26). TS 29.520 defines snssais only in EventFilter
-// (Nnwdaf_AnalyticsInfo event-filter), and snssaia, loadLevelThreshold and nfLoadLvlThds only in
-// EventSubscription (Nnwdaf_EventsSubscription); anySlice, nfTypes, nfInstanceIds and nfSetIds are
-// in both. Each case below is checked against the pinned Rel-18 YAMLs.
+// A target attribute defined only in one context must be rejected in the other, not accepted and
+// ignored. TS 29.520 defines snssais only in EventFilter (Nnwdaf_AnalyticsInfo event-filter), and
+// snssaia, loadLevelThreshold and nfLoadLvlThds only in EventSubscription
+// (Nnwdaf_EventsSubscription); anySlice, nfTypes, nfInstanceIds and nfSetIds are in both. Each
+// case below is checked against the pinned Rel-18 YAMLs.
 
 import (
 	"encoding/json"
@@ -38,8 +38,10 @@ func invalidParams(t *testing.T, body []byte) (string, map[string]bool) {
 }
 
 // TestAnalyticsInfoRejectsSubscriptionOnlyFilters: in a GET /analytics event-filter, the
-// EventSubscription-only attributes are refused with 400 OPTIONAL_QUERY_PARAM_INCORRECT naming
-// them; the EventFilter attributes are served.
+// EventSubscription-only attributes are refused with 400 naming them; the EventFilter attributes
+// are served. The cause is MANDATORY_QUERY_PARAM_INCORRECT where the event-filter is conditionally
+// mandatory for the event (LOAD_LEVEL_INFORMATION, TS 29.520 V18.15.0 clause 4.3.2.2.2) and
+// OPTIONAL_QUERY_PARAM_INCORRECT where it is optional (NF_LOAD) (TS 29.500 Table 5.2.7.2-1).
 func TestAnalyticsInfoRejectsSubscriptionOnlyFilters(t *testing.T) {
 	slices := &nfLoadFixture{e: sliceEngine(t).e}
 	nf := newNFLoadFixture(t)
@@ -62,7 +64,7 @@ func TestAnalyticsInfoRejectsSubscriptionOnlyFilters(t *testing.T) {
 		},
 		{
 			"NF load: nfLoadLvlThds is EventSubscription only", nf,
-			analyticsQuery("event-id", "NF_LOAD", "event-filter", `{"nfLoadLvlThds": [{"nfLoadLevel": 50}]}`),
+			analyticsQuery("event-id", "NF_LOAD", "tgt-ue", anyUeTarget, "event-filter", `{"nfLoadLvlThds": [{"nfLoadLevel": 50}]}`),
 			http.StatusBadRequest, "event-filter/nfLoadLvlThds",
 		},
 		{
@@ -77,7 +79,7 @@ func TestAnalyticsInfoRejectsSubscriptionOnlyFilters(t *testing.T) {
 		},
 		{
 			"NF load: nfTypes is served", nf,
-			analyticsQuery("event-id", "NF_LOAD", "event-filter", `{"nfTypes": ["AMF", "SMF"]}`),
+			analyticsQuery("event-id", "NF_LOAD", "tgt-ue", anyUeTarget, "event-filter", `{"nfTypes": ["AMF", "SMF"]}`),
 			http.StatusOK, "",
 		},
 	} {
@@ -93,8 +95,12 @@ func TestAnalyticsInfoRejectsSubscriptionOnlyFilters(t *testing.T) {
 			}
 			if tc.param != "" {
 				cause, params := invalidParams(t, w.Body.Bytes())
-				if cause != problem.OptionalQueryParamIncorrect || !params[tc.param] || len(params) != 1 {
-					t.Errorf("cause %q, invalidParams %v; want %s naming only %s", cause, params, problem.OptionalQueryParamIncorrect, tc.param)
+				want := problem.OptionalQueryParamIncorrect
+				if tc.f == slices {
+					want = problem.MandatoryQueryParamIncorrect
+				}
+				if cause != want || !params[tc.param] || len(params) != 1 {
+					t.Errorf("cause %q, invalidParams %v; want %s naming only %s", cause, params, want, tc.param)
 				}
 			}
 		})

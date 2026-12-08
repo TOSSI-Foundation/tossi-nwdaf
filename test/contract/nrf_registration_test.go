@@ -23,7 +23,7 @@ func TestRegistrationBodiesConformToTS29510(t *testing.T) {
 	t.Setenv("NF_ID", "")
 	for _, tc := range []struct{ name, register string }{
 		{"FQDN (default)", ""},
-		{"IPv4 address", ", registerIPv4: 10.42.0.17"},
+		{"IPv4 address", ", registerIPv4: 192.0.2.17"},
 		{schemeHTTPS, ""},
 		{"analytics advertised", "}\n  analytics: {engines: [NF_LOAD, SLICE_LOAD_LEVEL], sliceLoad: {slices: [{sst: 1, capacity: 10}]}"},
 	} {

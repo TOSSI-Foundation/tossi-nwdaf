@@ -132,7 +132,7 @@ func TestNFLoadAnalyticsConformsToTS29520(t *testing.T) {
 		cause  string
 		check  func(t *testing.T, d gen.AnalyticsData)
 	}{
-		{"default window: the last 5 minutes", analyticsQuery("event-id", "NF_LOAD"), 200, "", func(t *testing.T, d gen.AnalyticsData) {
+		{"default window: the last 5 minutes", analyticsQuery("event-id", "NF_LOAD", "tgt-ue", anyUeTarget), 200, "", func(t *testing.T, d gen.AnalyticsData) {
 			if d.Start == nil || !d.Start.Equal(p3t0.Add(5*time.Minute)) || !d.Expiry.Equal(p3t0.Add(10*time.Minute)) {
 				t.Errorf("period %v..%v", d.Start, d.Expiry)
 			}
@@ -153,7 +153,7 @@ func TestNFLoadAnalyticsConformsToTS29520(t *testing.T) {
 				t.Errorf("anaMetaInfo without anaMeta: %+v", d.AnaMetaInfo)
 			}
 		}},
-		{"anaMeta, filter and maxObjectNbr", analyticsQuery("event-id", "NF_LOAD",
+		{"anaMeta, filter and maxObjectNbr", analyticsQuery("event-id", "NF_LOAD", "tgt-ue", anyUeTarget,
 			"ana-req", `{"anaMeta": ["NUM_OF_SAMPLES", "DATA_WINDOW"], "maxObjectNbr": 1}`,
 			"event-filter", `{"nfTypes": ["AMF", "SMF"]}`), 200, "", func(t *testing.T, d gen.AnalyticsData) {
 			if len(*d.NfLoadLevelInfos) != 1 {
@@ -163,37 +163,37 @@ func TestNFLoadAnalyticsConformsToTS29520(t *testing.T) {
 				t.Errorf("anaMetaInfo %+v", m)
 			}
 		}},
-		{"past period with data", analyticsQuery("event-id", "NF_LOAD", "ana-req", past(time.Minute, 3*time.Minute),
+		{"past period with data", analyticsQuery("event-id", "NF_LOAD", "tgt-ue", anyUeTarget, "ana-req", past(time.Minute, 3*time.Minute),
 			"event-filter", `{"nfInstanceIds": ["`+labAMF+`"]}`), 200, "", func(t *testing.T, d gen.AnalyticsData) {
 			if a := (*d.NfLoadLevelInfos)[0]; *a.NfLoadLevelAverage != 4 || *a.NfLoadLevelpeak != 5 {
 				t.Errorf("AMF loads 3,4,5: %+v", a)
 			}
 		}},
-		{"inputs exist, nothing matches: 204", analyticsQuery("event-id", "NF_LOAD", "event-filter", `{"nfTypes": ["UPF"]}`), 204, "", nil},
-		{"nfSetIds match no followed NF: 204", analyticsQuery("event-id", "NF_LOAD", "event-filter", `{"nfSetIds": ["set1.smfset.5gc.mnc001.mcc001"]}`), 204, "", nil},
+		{"inputs exist, nothing matches: 204", analyticsQuery("event-id", "NF_LOAD", "tgt-ue", anyUeTarget, "event-filter", `{"nfTypes": ["UPF"]}`), 204, "", nil},
+		{"nfSetIds match no followed NF: 204", analyticsQuery("event-id", "NF_LOAD", "tgt-ue", anyUeTarget, "event-filter", `{"nfSetIds": ["set1.smfset.5gc.mnc001.mcc001"]}`), 204, "", nil},
 		{
-			"past period without data: 500 UNAVAILABLE_DATA", analyticsQuery("event-id", "NF_LOAD", "ana-req", past(-time.Hour, -30*time.Minute)),
+			"past period without data: 500 UNAVAILABLE_DATA", analyticsQuery("event-id", "NF_LOAD", "tgt-ue", anyUeTarget, "ana-req", past(-time.Hour, -30*time.Minute)),
 			500, problem.UnavailableData, nil,
 		},
 		{
-			"past and future: BOTH_STAT_PRED_NOT_ALLOWED", analyticsQuery("event-id", "NF_LOAD", "ana-req", past(5*time.Minute, time.Hour)),
+			"past and future: BOTH_STAT_PRED_NOT_ALLOWED", analyticsQuery("event-id", "NF_LOAD", "tgt-ue", anyUeTarget, "ana-req", past(5*time.Minute, time.Hour)),
 			400, problem.BothStatPredNotAllowed, nil,
 		},
 		{
-			"future only: no predictions", analyticsQuery("event-id", "NF_LOAD", "ana-req", past(time.Hour, 2*time.Hour)),
+			"future only: no predictions", analyticsQuery("event-id", "NF_LOAD", "tgt-ue", anyUeTarget, "ana-req", past(time.Hour, 2*time.Hour)),
 			400, problem.OptionalQueryParamIncorrect, nil,
 		},
 		{
-			"unsupported filter attribute", analyticsQuery("event-id", "NF_LOAD", "event-filter", `{"dnns": ["internet"]}`),
+			"unsupported filter attribute", analyticsQuery("event-id", "NF_LOAD", "tgt-ue", anyUeTarget, "event-filter", `{"dnns": ["internet"]}`),
 			400, problem.OptionalQueryParamIncorrect, nil,
 		},
 		{
-			"unsupported ana-req attribute", analyticsQuery("event-id", "NF_LOAD", "ana-req", `{"accuracy": "HIGH"}`),
+			"unsupported ana-req attribute", analyticsQuery("event-id", "NF_LOAD", "tgt-ue", anyUeTarget, "ana-req", `{"accuracy": "HIGH"}`),
 			400, problem.OptionalQueryParamIncorrect, nil,
 		},
 		{
 			"UE-level target", analyticsQuery("event-id", "NF_LOAD", "tgt-ue", `{"intGroupIds": ["01ab-001-001-00000001"]}`),
-			400, problem.OptionalQueryParamIncorrect, nil,
+			400, problem.MandatoryQueryParamIncorrect, nil,
 		},
 		{"any UE target", analyticsQuery("event-id", "NF_LOAD", "tgt-ue", `{"anyUe": true}`), 200, "", nil},
 		{"analytics without an engine", analyticsQuery("event-id", "UE_MOBILITY"), 400, problem.MandatoryQueryParamIncorrect, nil},
@@ -236,7 +236,7 @@ func TestNFLoadSubscriptionConformsToTS29520(t *testing.T) {
 	go f.mgr.Run(ctx)
 	t.Cleanup(func() { cancel(); <-f.mgr.Done() })
 
-	create := `{"eventSubscriptions": [{"event": "NF_LOAD", "notificationMethod": "PERIODIC", "repetitionPeriod": 60,` +
+	create := `{"eventSubscriptions": [{"event": "NF_LOAD", "tgtUe": {"anyUe": true}, "notificationMethod": "PERIODIC", "repetitionPeriod": 60,` +
 		` "nfTypes": ["AMF"], "extraReportReq": {"anaMeta": ["NUM_OF_SAMPLES"]}}],` +
 		` "evtReq": {"immRep": true}, "notificationURI": "` + notifyTo + `", "notifCorrId": "c1"}`
 	collection := evRoot + subscriptionsTemplate
@@ -342,7 +342,7 @@ func TestNFLoadLoadOnlyTypesConformToTS29520(t *testing.T) {
 		{"every followed type", `{"nfTypes": ["AMF", "UDM", "PCF"]}`, []string{labAMF, udm, pcf}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			target := aiRoot + analyticsTemplate + analyticsQuery("event-id", "NF_LOAD", "event-filter", tc.filter)
+			target := aiRoot + analyticsTemplate + analyticsQuery("event-id", "NF_LOAD", "tgt-ue", anyUeTarget, "event-filter", tc.filter)
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, nil)
 			w := httptest.NewRecorder()
 			e.ServeHTTP(w, req)

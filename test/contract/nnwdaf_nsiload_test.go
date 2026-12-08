@@ -5,11 +5,11 @@
 
 package contract
 
-// NSI_LOAD_LEVEL (Phase 3.1 §4.4; owner decisions D-31-1 (a) and D-31-5, 2026-10-30): the
-// AnalyticsInfo answers and the subscription and its notification against TS 29.520 Rel-18.
-// The slice is named by nsiIdInfos (with an S-NSSAI) or anySlice; snssais, snssaia and nsiIds are
-// refused; only the subsets NUM_OF_PDU_SESS_ESTBL and EXCEED_LOAD_LEVEL_THR_IND are served. Every
-// refused attribute is answered 400 naming it (rule C26), never ignored.
+// NSI_LOAD_LEVEL: the AnalyticsInfo answers and the subscription and its notification against
+// TS 29.520 Rel-18. The slice is named by nsiIdInfos (with an S-NSSAI) or anySlice; snssais,
+// snssaia and nsiIds are refused; only the subsets NUM_OF_PDU_SESS_ESTBL and
+// EXCEED_LOAD_LEVEL_THR_IND are served. Every refused attribute is answered 400 naming it, never
+// ignored.
 
 import (
 	"context"
@@ -108,15 +108,24 @@ func checkNsiInfos(t *testing.T, infos []gen.NsiLoadLevelInfo, want map[string]n
 }
 
 // TestNsiLoadAnalyticsConformsToTS29520: GET /analytics for NSI_LOAD_LEVEL. Served: nsiIdInfos
-// (S-NSSAI), anySlice, listOfAnaSubsets NUM_OF_PDU_SESS_ESTBL. Refused with 400
-// OPTIONAL_QUERY_PARAM_INCORRECT naming the attribute: no slice identification, snssais, snssaia,
+// (S-NSSAI), anySlice, listOfAnaSubsets NUM_OF_PDU_SESS_ESTBL. No slice identification: 400
+// MANDATORY_QUERY_PARAM_MISSING / _INCORRECT. Refused with 400
+// OPTIONAL_QUERY_PARAM_INCORRECT naming the attribute: snssais, snssaia,
 // nsiIds, an nsiIdInfos entry without snssai, the other subsets, EXCEED_LOAD_LEVEL_THR_IND (no
 // threshold in an EventFilter) and other filters.
 func TestNsiLoadAnalyticsConformsToTS29520(t *testing.T) {
 	f := &nfLoadFixture{e: nsiFixture(t).e}
 	pdu := [2]float64{5, 2.0 / 3}
 	const sliceA = `{"snssai": {"sst": 1, "sd": "010203"}}`
-	bad := problem.OptionalQueryParamIncorrect
+	bad := problem.MandatoryQueryParamIncorrect // the event-filter is mandatory for NSI_LOAD_LEVEL
+	// The slice selector is mandatory (TS 29.520 EventFilter NOTE 1): without an event-filter the
+	// conditional-but-required query parameter is missing; one naming no slice is incorrect
+	// (TS 29.500 Table 5.2.7.2-1).
+	selectorCause := map[string]string{
+		"nsi: no event-filter":      problem.MandatoryQueryParamMissing,
+		"nsi: empty event-filter":   problem.MandatoryQueryParamIncorrect,
+		"nsi: anySlice false alone": problem.MandatoryQueryParamIncorrect,
+	}
 	for _, tc := range []struct {
 		name   string
 		filter string // "" for none
@@ -131,8 +140,9 @@ func TestNsiLoadAnalyticsConformsToTS29520(t *testing.T) {
 			map[string]nsiWant{sliceKeyA: {level: 50, pduSess: &pdu}},
 		},
 		{"a slice not configured: 204", `{"nsiIdInfos": [{"snssai": {"sst": 3}}]}`, 204, "", nil},
-		{"no event-filter", "", 400, efParam, nil},
-		{"anySlice false alone", `{"anySlice": false}`, 400, efParam, nil},
+		{"nsi: no event-filter", "", 400, efParam, nil},
+		{"nsi: empty event-filter", `{}`, 400, efParam, nil},
+		{"nsi: anySlice false alone", `{"anySlice": false}`, 400, efParam, nil},
 		{"snssais", `{"snssais": [{"sst": 1, "sd": "010203"}]}`, 400, "event-filter/snssais", nil},
 		{"snssaia", `{"anySlice": true, "snssaia": [{"sst": 1, "sd": "010203"}]}`, 400, "event-filter/snssaia", nil},
 		{"nsiIds", `{"nsiIdInfos": [{"snssai": {"sst": 1, "sd": "010203"}, "nsiIds": ["nsi-1"]}]}`, 400, "event-filter/nsiIdInfos/0/nsiIds", nil},
@@ -160,9 +170,13 @@ func TestNsiLoadAnalyticsConformsToTS29520(t *testing.T) {
 				t.Fatalf("response does not conform: %v\n%s", err, w.Body)
 			}
 			if tc.param != "" {
+				want := bad
+				if c, ok := selectorCause[tc.name]; ok {
+					want = c
+				}
 				cause, params := invalidParams(t, w.Body.Bytes())
-				if cause != bad || !params[tc.param] || len(params) != 1 {
-					t.Errorf("cause %q, invalidParams %v; want %s naming only %s", cause, params, bad, tc.param)
+				if cause != want || !params[tc.param] || len(params) != 1 {
+					t.Errorf("cause %q, invalidParams %v; want %s naming only %s", cause, params, want, tc.param)
 				}
 			}
 			if tc.want != nil {
@@ -250,12 +264,12 @@ func TestNsiLoadSubscriptionConformsToTS29520(t *testing.T) {
 		{"loadLevelThreshold", `{"event": "NSI_LOAD_LEVEL", ` + slice + `, "nsiLevelThrds": [40], "loadLevelThreshold": 40}`, problem.OptionalIEIncorrect, a + "/loadLevelThreshold"},
 		{
 			"nsiIds", `{"event": "NSI_LOAD_LEVEL", "nsiIdInfos": [{"snssai": {"sst": 1}, "nsiIds": ["nsi-1"]}], "nsiLevelThrds": [40]}`,
-			problem.OptionalIEIncorrect, a + "/nsiIdInfos/0/nsiIds",
+			problem.MandatoryIEIncorrect, a + "/nsiIdInfos/0/nsiIds", // nsiIdInfos is mandatory (clause 4.2.2.2.2)
 		},
 		{"no slice", `{"event": "NSI_LOAD_LEVEL", "nsiLevelThrds": [40]}`, problem.MandatoryIEMissing, a + "/nsiIdInfos"},
 		{"no threshold", `{"event": "NSI_LOAD_LEVEL", ` + slice + `}`, problem.MandatoryIEMissing, a + "/nsiLevelThrds"},
-		{"two thresholds", `{"event": "NSI_LOAD_LEVEL", ` + slice + `, "nsiLevelThrds": [40, 60]}`, problem.OptionalIEIncorrect, a + "/nsiLevelThrds"},
-		{"threshold above 100", `{"event": "NSI_LOAD_LEVEL", ` + slice + `, "nsiLevelThrds": [101]}`, problem.OptionalIEIncorrect, a + "/nsiLevelThrds/0"},
+		{"two thresholds", `{"event": "NSI_LOAD_LEVEL", ` + slice + `, "nsiLevelThrds": [40, 60]}`, problem.MandatoryIEIncorrect, a + "/nsiLevelThrds"},
+		{"threshold above 100", `{"event": "NSI_LOAD_LEVEL", ` + slice + `, "nsiLevelThrds": [101]}`, problem.MandatoryIEIncorrect, a + "/nsiLevelThrds/0"},
 		{
 			"threshold in a periodic subscription", `{"event": "NSI_LOAD_LEVEL", ` + slice + `, "notificationMethod": "PERIODIC", "repetitionPeriod": 60, "nsiLevelThrds": [40]}`,
 			problem.OptionalIEIncorrect, a + "/nsiLevelThrds",
