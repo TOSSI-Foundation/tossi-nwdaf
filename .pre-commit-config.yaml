@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2025 Intel Corporation
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
 # SPDX-License-Identifier: Apache-2.0
 #
-# Copied from tossi-amf (Apache-2.0).
+# Copied from omec-project/amf (Apache-2.0).
 repos:
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1

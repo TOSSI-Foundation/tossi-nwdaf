@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2025 Intel Corporation
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
 # SPDX-License-Identifier: Apache-2.0
 #
-# Copied from tossi-amf (Apache-2.0); only local-prefixes and exclusions changed.
+# Copied from omec-project/amf (Apache-2.0); only local-prefixes and exclusions changed.
 version: "2"
 run:
   concurrency: 4
@@ -127,7 +128,7 @@ formatters:
     goimports:
       local-prefixes:
         - github.com/TOSSI-Foundation/tossi-nwdaf
-        - github.com/TOSSI-Foundation
+        - github.com/omec-project
   exclusions:
     generated: lax
     paths:

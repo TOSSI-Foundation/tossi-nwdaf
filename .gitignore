@@ -19,10 +19,7 @@
 *.log
 vendor/
 
-# Local working material that is not part of the repository
-/docs/
-/graphify-out/
-/pristine/
-/TossiCore_NWDAF_Architecture.png
-/scripts/render-phase2-diagram.sh
-/tools/png2jpeg/
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/

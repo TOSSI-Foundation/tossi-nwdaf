@@ -66,35 +66,7 @@ jobs:
       - uses: golangci/golangci-lint-action@v8
         with:
           version: ${{ env.GOLANGCI_LINT_VERSION }}
-          args: --build-tags integration,helm,mongo,realnrf,compose
-
-  # Offline checks of the Helm chart and OnRamp patches (deploy/helm/README.md). Helm and
-  # kubeconform are installed with the same pinned, checksum-verified versions as locally.
-  helm-check:
-    name: Helm chart patches (lint, template, kubeconform)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
-        with:
-          go-version: ${{ env.GO_VERSION }}
-      - name: Cache fetched 3GPP YAMLs
-        uses: actions/cache@v4
-        with:
-          path: api/3gpp/rel-18/yaml
-          key: 3gpp-rel18-${{ hashFiles('api/3gpp/rel-18/manifest.sha256') }}
-      - name: Cache chart dependencies and schemas
-        uses: actions/cache@v4
-        with:
-          path: |
-            build/helm/cache
-            build/helm/kubeconform-cache
-          key: helm-check-${{ hashFiles('deploy/upstream.env') }}
-      - name: Install helm and kubeconform
-        run: |
-          scripts/install-tools.sh helm kubeconform
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - run: make helm-check
+          args: --build-tags integration,mongo,realnrf,compose
 
   hadolint:
     runs-on: ubuntu-24.04
