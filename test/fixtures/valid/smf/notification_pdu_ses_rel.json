@@ -4,7 +4,7 @@
     {
       "event": "PDU_SES_REL",
       "timeStamp": "2026-10-10T12:00:00Z",
-      "supi": "imsi-001010000000001",
+      "supi": "{{SUPI:1}}",
       "pduSeId": 5,
       "dnn": "internet",
       "snssai": {

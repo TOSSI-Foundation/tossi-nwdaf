@@ -9,7 +9,7 @@
       "timeStamp": "2026-10-10T12:00:00Z",
       "subscriptionId": "https://amf:29518/namf-evts/v1/subscriptions/1",
       "anyUe": true,
-      "supi": "imsi-001010000000002",
+      "supi": "{{SUPI:2}}",
       "rmInfoList": [
         {
           "rmState": "DEREGISTERED",

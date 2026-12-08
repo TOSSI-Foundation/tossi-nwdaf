@@ -6,8 +6,8 @@ SPDX-License-Identifier: Apache-2.0
 # TossiCore-shaped bodies
 
 These JSON files are what the TossiCore NRF, AMF and SMF put on the wire for the
-operations the NWDAF uses. They are not hand-written. They were built the
-way the TossiCore code does and serialised with the NFs' OpenAPI library **v2.2.5** (the
+operations the NWDAF uses. They are not hand-written. `generator/` builds the objects the
+way the TossiCore code does and serialises them with omec-project/openapi **v2.2.5** (the
 version the TossiCore NFs pin) and the same encoder the NFs use
 (`json.NewEncoder(...).Encode`, as in `openapi.SetBody`).
 
@@ -20,4 +20,4 @@ version the TossiCore NFs pin) and the same encoder the NFs use
 | `amf_ee_created.json` | AMF Namf_EventExposure create response, bare ID (`amf/producer/event_exposure.go:61`, `:156`) |
 | `smf_ee_not_implemented.json` | SMF Nsmf_EventExposure 501 body (`smf/eventexposure/routers.go:94-96`) |
 
-Re-check them after bumping the TossiCore versions.
+Regenerate with `make sdcore-fixtures`. Re-check after bumping the TossiCore versions.

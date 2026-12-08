@@ -8,7 +8,7 @@
         "remainReports": 9
       },
       "timeStamp": "2026-10-10T12:00:00Z",
-      "supi": "imsi-001010000000002",
+      "supi": "{{SUPI:2}}",
       "cmInfoList": [
         {
           "cmState": "IDLE",

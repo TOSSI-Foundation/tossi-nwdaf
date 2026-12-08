@@ -24,7 +24,7 @@
       },
       "timeStamp": "2026-10-10T12:00:00Z",
       "anyUe": true,
-      "supi": "imsi-001010000000001",
+      "supi": "{{SUPI:1}}",
       "rmInfoList": [
         {
           "rmState": "REGISTERED",
