@@ -169,6 +169,6 @@ func writeAs(w http.ResponseWriter, ok bool, reason, failure string) {
 		body = failure + reason + "\n"
 	}
 	if _, err := io.WriteString(w, body); err != nil {
-		logger.AppLog.Debugw("Could not write health response", "error", err)
+		logger.AppLog.Debugf("could not write health response: %v", err)
 	}
 }

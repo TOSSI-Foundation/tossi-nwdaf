@@ -5,7 +5,7 @@
 
 // Package metrics exposes the NWDAF's Prometheus metrics and its health endpoints on
 // one plain-HTTP listener (port 9089 by default), as the TossiCore AMF and SMF do
-// (tossi-amf/metrics). Unlike them it uses its own registry and mux instead of
+// (omec-project/amf/metrics). Unlike them it uses its own registry and mux instead of
 // process-wide globals, so several instances can coexist in tests.
 package metrics
 
@@ -38,6 +38,11 @@ type Metrics struct {
 	eeReports      *prometheus.CounterVec
 	eeReportStates *prometheus.CounterVec
 	rmPolls        *prometheus.CounterVec
+	ckScrapes      *prometheus.CounterVec
+	ckDenied       *prometheus.CounterVec
+	ckRejected     *prometheus.CounterVec
+	anomalyScore   *prometheus.GaugeVec
+	anomalyFlag    *prometheus.GaugeVec
 	rmSamples      *prometheus.CounterVec
 	nrfLoad        *prometheus.CounterVec
 	anaRequests    *prometheus.CounterVec
@@ -50,12 +55,19 @@ type Metrics struct {
 	upRate         *prometheus.GaugeVec
 	upSessions     *prometheus.GaugeVec
 	sliceEvents    *prometheus.CounterVec
+	histPoints     *prometheus.CounterVec
+	histWrites     *prometheus.CounterVec
+	predEvals      *prometheus.CounterVec
+	predAccuracy   *prometheus.GaugeVec
+	mlModels       *prometheus.CounterVec
 }
 
 // Label names shared by several collectors.
 const (
 	labelKind      = "kind"
 	labelResult    = "result"
+	labelTarget    = "target"
+	labelSeries    = "series"
 	labelEvent     = "event"
 	labelSnssai    = "snssai"
 	labelDirection = "direction"
@@ -112,7 +124,7 @@ func New(version string) *Metrics {
 		// Southbound Event Exposure subscriptions.
 		eeSubs: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "nwdaf_ee_subscriptions",
-			Help: "Southbound Event Exposure subscriptions by kind (AMF_EE, SMF_EE, UPF_EE) and state (plan §8.3).",
+			Help: "Southbound Event Exposure subscriptions by kind (AMF_EE, SMF_EE, UPF_EE) and state.",
 		}, []string{labelKind, "state"}),
 		eeAttempts: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "nwdaf_ee_subscribe_attempts_total",
@@ -134,6 +146,27 @@ func New(version string) *Metrics {
 				"(notify, immediate). Aggregate: no UE identity.",
 		}, []string{labelKind, labelEvent, "access", "state", "source"}),
 		// The resource-metrics adapter (metrics.k8s.io).
+		ckScrapes: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "nwdaf_core_kpi_scrapes_total",
+			Help: "Scrapes of the TossiCore NF Prometheus endpoints by target and result (ok, failed, invalid).",
+		}, []string{labelTarget, labelResult}),
+		ckDenied: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "nwdaf_core_kpi_denied_families_total",
+			Help: "UE-level metric families discarded whole before parsing, by target and family (one per scrape).",
+		}, []string{labelTarget, "family"}),
+		ckRejected: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "nwdaf_core_kpi_rejected_label_families_total",
+			Help: "Scrapes in which a family carried a label key outside its definitions' allow-list (its values " +
+				"were withheld for the bucket), by target and family. The key itself is only logged.",
+		}, []string{labelTarget, "family"}),
+		anomalyScore: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "nwdaf_anomaly_score",
+			Help: "Aggregate anomaly score (non-standard extension) of the last complete minute, by series, subject and value: |robust z| against the same series' recent history.",
+		}, []string{labelSeries, "subject", "value"}),
+		anomalyFlag: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "nwdaf_anomaly_flag",
+			Help: "1 when nwdaf_anomaly_score is above the configured threshold (non-standard extension).",
+		}, []string{labelSeries, "subject", "value"}),
 		rmPolls: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "nwdaf_resource_metrics_polls_total",
 			Help: "Reads of the Kubernetes resource metrics API by result (ok, forbidden, unavailable, " +
@@ -189,6 +222,26 @@ func New(version string) *Metrics {
 			Name: "nwdaf_slice_user_plane_sessions",
 			Help: "PDU sessions in the UPFs' latest usage reports, summed over the UPFs, by S-NSSAI.",
 		}, []string{labelSnssai}),
+		histPoints: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "nwdaf_history_points_total",
+			Help: "Historical aggregate points by series and result (written, invalid, late, failed).",
+		}, []string{labelSeries, labelResult}),
+		histWrites: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "nwdaf_history_writes_total",
+			Help: "Writes of historical aggregate points to the store, by result (ok, failed).",
+		}, []string{labelResult}),
+		predEvals: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "nwdaf_prediction_evaluations_total",
+			Help: "Predictions judged against the history, by model key, horizon bucket and result (correct, wrong).",
+		}, []string{"key", "horizon", labelResult}),
+		predAccuracy: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "nwdaf_prediction_accuracy",
+			Help: "Share of correct predictions among the last evaluated ones, by model key and horizon bucket.",
+		}, []string{"key", "horizon"}),
+		mlModels: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "nwdaf_ml_models_total",
+			Help: "Models provisioned by the MTLF, by result (installed, unchanged, stale, refused, withdrawn).",
+		}, []string{labelResult}),
 		sliceEvents: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "nwdaf_slice_load_events_total",
 			Help: "SMF PDU session events received by the slice load collector, by event and result " +
@@ -204,15 +257,15 @@ func New(version string) *Metrics {
 	droppedHandshakes := prometheus.NewCounterFunc(prometheus.CounterOpts{
 		Name: "nwdaf_sbi_dropped_handshake_probes_total",
 		Help: "Connections to the SBI listener closed before completing the TLS handshake " +
-			"(typically TCP health probes), counted by Tossi-libs util/http2_util.",
+			"(typically TCP health probes), counted by omec-project/util/http2_util.",
 	}, func() float64 { return float64(http2_util.DroppedHandshakeProbes()) })
 
 	m.registry.MustRegister(
 		m.sbiInbound, m.sbiOutbound, m.nrfRegistered, m.nrfOperations, buildInfo, droppedHandshakes,
 		m.mongoUp, m.storeOps, m.storeRetries, m.storeSeconds, m.deviations,
-		m.eeSubs, m.eeAttempts, m.eeNotifs, m.eeReports, m.eeReportStates, m.rmPolls, m.rmSamples, m.nrfLoad,
+		m.eeSubs, m.eeAttempts, m.eeNotifs, m.eeReports, m.eeReportStates, m.rmPolls, m.rmSamples, m.ckScrapes, m.ckDenied, m.ckRejected, m.anomalyScore, m.anomalyFlag, m.nrfLoad,
 		m.anaRequests, m.anaNotifs, m.anaSubs, m.sliceSubs, m.sliceUEs, m.sliceEvents,
-		m.upBytes, m.upPackets, m.upRate, m.upSessions,
+		m.upBytes, m.upPackets, m.upRate, m.upSessions, m.histPoints, m.histWrites, m.predEvals, m.predAccuracy, m.mlModels,
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 	)
@@ -264,6 +317,69 @@ func (m *Metrics) ObserveEEReportState(kind, event, access, state, source string
 	m.eeReportStates.WithLabelValues(kind, event, access, state, source).Inc()
 }
 
+// ObserveCoreKPIScrape counts a scrape of a Core KPI target (corekpi.Recorder).
+func (m *Metrics) ObserveCoreKPIScrape(target, result string) {
+	m.ckScrapes.WithLabelValues(target, result).Inc()
+}
+
+// ObserveCoreKPIDenied counts a UE-level family discarded from a scrape (corekpi.Recorder).
+func (m *Metrics) ObserveCoreKPIDenied(target, family string) {
+	m.ckDenied.WithLabelValues(target, family).Inc()
+}
+
+// RANPMStats are the counters of the RAN PM collector (ranpm.CollectorStats).
+type RANPMStats struct {
+	Polls, PollFailures, Points, Invalid, UnknownValues int64
+	// GuardDropped: per-UE-derived values dropped because their record's ues_sampled is below
+	// the minimum-UE guard k (an adapter whose guard was lowered or bypassed).
+	GuardDropped int64
+}
+
+// WatchRANPM exposes the RAN PM collector's counters, read from stats at each scrape: whether
+// the NWDAF reaches the RAN PM adapter and what it accepts from it. Call it once.
+func (m *Metrics) WatchRANPM(stats func() RANPMStats) {
+	counter := func(name, help string, labels prometheus.Labels, v func(RANPMStats) int64) prometheus.Collector {
+		return prometheus.NewCounterFunc(prometheus.CounterOpts{Name: name, Help: help, ConstLabels: labels},
+			func() float64 { return float64(v(stats())) })
+	}
+	const polls = "nwdaf_ranpm_polls_total"
+	pollsHelp := "Polls of the RAN PM adapter's records API, by result."
+	m.registry.MustRegister(
+		counter(polls, pollsHelp, prometheus.Labels{labelResult: "ok"}, func(s RANPMStats) int64 { return s.Polls - s.PollFailures }),
+		counter(polls, pollsHelp, prometheus.Labels{labelResult: "failed"}, func(s RANPMStats) int64 { return s.PollFailures }),
+		counter("nwdaf_ranpm_points_total", "ran_cell history points accepted from the RAN PM adapter.",
+			nil, func(s RANPMStats) int64 { return s.Points }),
+		counter("nwdaf_ranpm_invalid_records_total", "RAN PM records dropped as invalid.",
+			nil, func(s RANPMStats) int64 { return s.Invalid }),
+		counter("nwdaf_ranpm_unknown_values_total", "RAN PM values dropped because their measurement is not in the mapping table.",
+			nil, func(s RANPMStats) int64 { return s.UnknownValues }),
+		counter("nwdaf_ranpm_guard_dropped_total", "Per-UE-derived RAN PM values dropped because their record's "+
+			"ues_sampled is below the minimum-UE guard k (the adapter's guard lowered or bypassed).",
+			nil, func(s RANPMStats) int64 { return s.GuardDropped }),
+	)
+}
+
+// ObserveCoreKPILabelRejected counts a family withheld for an unexpected label key (corekpi.Recorder).
+func (m *Metrics) ObserveCoreKPILabelRejected(target, family string) {
+	m.ckRejected.WithLabelValues(target, family).Inc()
+}
+
+// SetAnomaly publishes an aggregate anomaly score (anomaly.Publisher).
+func (m *Metrics) SetAnomaly(series, subject, value string, score float64, flagged bool) {
+	m.anomalyScore.WithLabelValues(series, subject, value).Set(score)
+	f := 0.0
+	if flagged {
+		f = 1
+	}
+	m.anomalyFlag.WithLabelValues(series, subject, value).Set(f)
+}
+
+// DeleteAnomaly removes a published score whose series is no longer scored.
+func (m *Metrics) DeleteAnomaly(series, subject, value string) {
+	m.anomalyScore.DeleteLabelValues(series, subject, value)
+	m.anomalyFlag.DeleteLabelValues(series, subject, value)
+}
+
 // ObserveResourceMetricsPoll counts a read of the resource metrics API.
 func (m *Metrics) ObserveResourceMetricsPoll(result string) { m.rmPolls.WithLabelValues(result).Inc() }
 
@@ -308,6 +424,31 @@ func (m *Metrics) SetSliceUserPlaneRate(snssai string, ulBps, dlBps float64, ses
 
 // SetSliceSubscriptions sets nwdaf_slice_load_subscriptions.
 func (m *Metrics) SetSliceSubscriptions(n int) { m.sliceSubs.Set(float64(n)) }
+
+// ObserveHistoryPoints counts history points (series.Recorder).
+func (m *Metrics) ObserveHistoryPoints(series, result string, n int) {
+	m.histPoints.WithLabelValues(series, result).Add(float64(n))
+}
+
+// ObserveHistoryWrite counts one history write (series.Recorder).
+func (m *Metrics) ObserveHistoryWrite(result string) { m.histWrites.WithLabelValues(result).Inc() }
+
+// ObservePredictionEvaluated counts one judged prediction (accuracy.Recorder).
+func (m *Metrics) ObservePredictionEvaluated(key string, bucket time.Duration, correct bool) {
+	result := "wrong"
+	if correct {
+		result = "correct"
+	}
+	m.predEvals.WithLabelValues(key, bucket.String(), result).Inc()
+}
+
+// SetPredictionAccuracy sets nwdaf_prediction_accuracy (accuracy.Recorder).
+func (m *Metrics) SetPredictionAccuracy(key string, bucket time.Duration, accuracy float64, _ int) {
+	m.predAccuracy.WithLabelValues(key, bucket.String()).Set(accuracy)
+}
+
+// ObserveMLModel counts one provisioned model (mlmodel.Recorder).
+func (m *Metrics) ObserveMLModel(result string) { m.mlModels.WithLabelValues(result).Inc() }
 
 // ObserveSliceEvent counts one SMF event of the slice load collector.
 func (m *Metrics) ObserveSliceEvent(event, result string) {
