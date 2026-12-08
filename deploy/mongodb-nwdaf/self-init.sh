@@ -4,7 +4,7 @@
 #
 # Self-initialising entrypoint of the dedicated NWDAF MongoDB. It replaces "mongod started
 # directly, then init-direct.sh through kubectl exec":
-# the container itself starts mongod exactly as values-lab-direct-start.yaml does (replica set,
+# the container itself starts mongod exactly as values-direct-start.yaml does (replica set,
 # keyfile, --auth), then performs the same idempotent initialisation from inside its own process,
 # through the localhost exception, with no kubectl exec:
 #   - replSetInitiate when the member has no replica set configuration;

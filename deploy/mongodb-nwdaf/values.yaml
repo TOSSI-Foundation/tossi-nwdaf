@@ -15,7 +15,7 @@ arbiter:
 hidden:
   enabled: false
 image:
-  repository: bitnamilegacy/mongodb # the rs0 image (TossiCore values); the chart's tag
+  repository: bitnamilegacy/mongodb # the rs0 image (TossiCore Helm values); the chart's tag
 auth:
   enabled: true
   rootUser: root
@@ -27,7 +27,7 @@ auth:
   existingSecret: nwdaf-mongodb-auth
 # No PVC by default (a cluster without a StorageClass): emptyDir, as rs0. Data survives
 # container restarts and NWDAF restarts, not deletion of this pod. For a persistent volume, add
-# values-persistence-phase3.yaml.
+# values-persistence.yaml.
 persistence:
   enabled: false
 # Longer probe timeouts than the chart defaults (10 s / 5 s), which made mongosh probes fail
@@ -40,7 +40,7 @@ networkPolicy:
   enabled: true
   allowExternal: false
   allowExternalEgress: false
-  # Only the NWDAF pod of the TossiCore release may connect.
+  # Only the NWDAF pod of the TossiCore release in aether-5gc may connect.
   ingressNSMatchLabels:
     kubernetes.io/metadata.name: aether-5gc
   ingressNSPodMatchLabels:

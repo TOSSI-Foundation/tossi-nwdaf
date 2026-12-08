@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 # Dedicated MongoDB for the NWDAF
 
 The NWDAF keeps its subscription state in MongoDB. TossiCore's own MongoDB (`rs0`) is shared by
-every NF, has no authentication in the TossiCore values and no persistence. Enabling
+every NF, has no authentication in the TossiCore Helm values and no persistence. Enabling
 authentication on `rs0` would change every TossiCore NF's database URL, so the NWDAF gets its own
 authenticated instance instead. The chart requires it whenever the NWDAF uses a store.
 
@@ -14,14 +14,14 @@ authenticated instance instead. The chart requires it whenever the NWDAF uses a 
 
 | Item | Value |
 |---|---|
-| Chart | Bitnami `mongodb` 16.5.45, the subchart the TossiCore release already uses for `rs0` |
-| Image | `docker.io/bitnamilegacy/mongodb`, the repository the TossiCore values set for `rs0`, with the chart's tag (8.0.13). Make sure the node already has it if nothing may be pulled |
+| Chart | Bitnami `mongodb` 16.5.45, the subchart the TossiCore Helm chart already uses for `rs0`. The TossiCore chart ships it unpacked in `charts/5g-control-plane/charts/mongodb` |
+| Image | `docker.io/bitnamilegacy/mongodb`, the repository the TossiCore Helm values set for `rs0`, with the chart's tag (8.0.13). Make sure the node already has it if nothing may be pulled |
 | Release, namespace | `nwdaf-mongodb` in its own namespace `nwdaf-store`, so no TossiCore Helm operation touches it |
 | Topology | a one-member replica set `rsnwdaf`, so that majority and retryable writes behave as in production |
 | Authentication | on. Root user `root`; user `nwdaf` with `readWrite` on database `nwdaf` only. The passwords and the replica-set key are in Secret `nwdaf-mongodb-auth`, never in Git |
-| NWDAF access | Secret `nwdaf-mongodb-url` (key `url`) in `aether-5gc`, mounted read-only at `/etc/nwdaf/mongodb/url`, with `mongodb.urlFile` pointing there (`deploy/helm/values-nwdaf-lab-dedicated-mongodb.yaml`). The NWDAF ConfigMap holds no credentials, and the NWDAF logs the URL with the password redacted |
+| NWDAF access | Secret `nwdaf-mongodb-url` (key `url`) in `aether-5gc`, mounted read-only at `/etc/nwdaf/mongodb/url`, with `mongodb.urlFile` pointing there in the NWDAF Helm values. The NWDAF ConfigMap holds no credentials, and the NWDAF logs the URL with the password redacted |
 | Network | a NetworkPolicy that allows ingress on 27017 only from pods `app: nwdaf` in `aether-5gc` (and the member itself). It is enforced only if the cluster's CNI enforces NetworkPolicy |
-| Content | subscription state only (`sb_subscriptions`, `nb_subscriptions`, `meta`). Raw notifications are not stored (D-ALL-7 P1); a `sb_notifications` collection from an earlier version is neither read, re-indexed nor deleted by the NWDAF |
+| Content | subscription state only (`sb_subscriptions`, `nb_subscriptions`, `meta`). Raw notifications are not stored (privacy: aggregates only); a `sb_notifications` collection from an earlier version is neither read, re-indexed nor deleted by the NWDAF |
 | Probes | liveness timeout 30 s and readiness timeout 15 s, longer than the chart defaults, which fail on a CPU-saturated host |
 | Resources | 2 CPU / 512 Mi requested, 2 CPU / 1 Gi limit, so that neither the first-boot initialisation nor a `mongosh` probe is throttled past its timeout |
 
@@ -30,13 +30,21 @@ authenticated instance instead. The chart requires it whenever the NWDAF uses a 
 | File | Use |
 |---|---|
 | `values.yaml` | the base values: replica set, authentication, NetworkPolicy, resources; emptyDir storage |
-| `values-lab-self-init.yaml` | **recommended start.** The container runs `self-init.sh`, which starts `mongod` and initialises the replica set and users itself through the localhost exception, with no `kubectl exec`. The pod becomes ready only after the `nwdaf` credentials are verified |
-| `self-init.sh` | the entrypoint above. The copy embedded in `values-lab-self-init.yaml` must stay identical to it (checked by `make helm-check`) |
-| `values-persistence-phase3.yaml` | a persistent volume instead of emptyDir, for a cluster without a StorageClass; pair it with `pv-node1-phase3.yaml` |
-| `pv-node1-phase3.yaml` | a local PersistentVolume with node affinity; set the node name and create the directory first (see the file) |
-| `values-lab-direct-start.yaml`, `init-direct.sh` | an older alternative to self-init: `mongod` starts directly with TCP probes, and `init-direct.sh` initialises it through `kubectl exec` |
+| `values-self-init.yaml` | **recommended start.** The container runs `self-init.sh`, which starts `mongod` and initialises the replica set and users itself through the localhost exception, with no `kubectl exec`. The pod becomes ready only after the `nwdaf` credentials are verified |
+| `self-init.sh` | the entrypoint above. The copy embedded in `values-self-init.yaml` must stay identical to it |
+| `values-persistence.yaml` | a persistent volume instead of emptyDir, for a cluster without a StorageClass; pair it with `pv-node1.yaml` |
+| `pv-node1.yaml` | a local PersistentVolume with node affinity; set the node name and create the directory first (see the file) |
+| `values-direct-start.yaml`, `init-direct.sh` | an older alternative to self-init: `mongod` starts directly with TCP probes, and `init-direct.sh` initialises it through `kubectl exec` |
 
 ## Install
+
+Run the commands from the `nwdaf/` directory, with `kubectl` and Helm 3 pointed at the cluster.
+Set `CHART` to the MongoDB chart first:
+
+```sh
+# The chart ships with the TossiCore Helm chart, no download needed.
+CHART=<path to the TossiCore chart>/charts/5g-control-plane/charts/mongodb
+```
 
 Create the namespace and the two Secrets. The passwords only ever exist in the Secrets:
 
@@ -59,11 +67,11 @@ Then install the chart with the self-initialising start. Leave out the persisten
 PersistentVolume) to keep emptyDir:
 
 ```sh
-kubectl apply -f deploy/mongodb-nwdaf/pv-node1-phase3.yaml        # after editing the node name
-helm install nwdaf-mongodb build/helm/cache/mongodb-16.5.45.tgz -n $NS \
+kubectl apply -f deploy/mongodb-nwdaf/pv-node1.yaml        # after editing the node name
+helm install nwdaf-mongodb "$CHART" -n $NS \
   -f deploy/mongodb-nwdaf/values.yaml \
-  -f deploy/mongodb-nwdaf/values-lab-self-init.yaml \
-  -f deploy/mongodb-nwdaf/values-persistence-phase3.yaml
+  -f deploy/mongodb-nwdaf/values-self-init.yaml \
+  -f deploy/mongodb-nwdaf/values-persistence.yaml
 kubectl -n $NS rollout status statefulset/nwdaf-mongodb --timeout=10m
 ```
 
@@ -82,7 +90,7 @@ kubectl -n nwdaf-store logs nwdaf-mongodb-0 -c mongodb | grep -E 'self-init:|mon
 The log shows the replica set initiated (or "already configured" after a restart), the users
 created (or "exists"), "nwdaf credentials verified" and finally "self-init: initialised: ready".
 Once the NWDAF uses the store
-(`deploy/helm/values-nwdaf-lab-dedicated-mongodb.yaml`), its metric `nwdaf_mongodb_up` is 1 and
+(`mongodb.urlFile` set as above), its metric `nwdaf_mongodb_up` is 1 and
 `/readyz` answers ok.
 
 ## Removal

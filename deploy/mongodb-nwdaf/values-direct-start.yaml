@@ -16,7 +16,7 @@ args:
     --replSet rsnwdaf --keyFile /opt/bitnami/mongodb/conf/keyfile --auth
 # TCP probes instead of the chart's mongosh probes. Each mongosh probe costs several CPU-seconds
 # on a loaded host and adds to the load that makes a replica set flap. The NWDAF checks the
-# database itself (nwdaf_mongodb_up, readiness.mongoLossTolerance). values-lab-self-init.yaml
+# database itself (nwdaf_mongodb_up, readiness.mongoLossTolerance). values-self-init.yaml
 # avoids kubectl exec altogether and is the recommended start.
 customLivenessProbe:
   tcpSocket:

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 TOSSI Foundation
 # SPDX-License-Identifier: Apache-2.0
 #
-# A local PersistentVolume for values-persistence-phase3.yaml, on one node (here node1: set
+# A local PersistentVolume for values-persistence.yaml, on one node (here node1: set
 # the node's kubernetes.io/hostname below), reserved for the dedicated MongoDB's claim
 # (claimRef) and kept after the claim is deleted (Retain). It is the only cluster-scoped object
 # of the store. Create the directory beforehand on that node:

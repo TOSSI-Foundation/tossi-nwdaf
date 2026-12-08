@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # The exec-free start of the dedicated NWDAF MongoDB (recommended). Use it INSTEAD of
-# values-lab-direct-start.yaml, on top of values.yaml, with values-persistence-phase3.yaml as
+# values-direct-start.yaml, on top of values.yaml, with values-persistence.yaml as
 # the last file for a persistent volume:
 #   helm upgrade --install nwdaf-mongodb <chart> -n nwdaf-store -f values.yaml \
-#     -f values-lab-self-init.yaml -f values-persistence-phase3.yaml
+#     -f values-self-init.yaml -f values-persistence.yaml
 # The container runs self-init.sh (shipped below as a ConfigMap; its text must equal
-# deploy/mongodb-nwdaf/self-init.sh byte for byte, checked by test/helmchart). The script starts
+# deploy/mongodb-nwdaf/self-init.sh byte for byte). The script starts
 # mongod with the same replica set, keyfile and --auth as the direct start, and initialises the
 # member itself (replica set, root user, nwdaf user) through the localhost exception: no
 # init-direct.sh, no kubectl exec. The readiness probe tests the file the script creates only
@@ -55,7 +55,7 @@ extraDeploy:
         #
         # Self-initialising entrypoint of the dedicated NWDAF MongoDB. It replaces "mongod started
         # directly, then init-direct.sh through kubectl exec":
-        # the container itself starts mongod exactly as values-lab-direct-start.yaml does (replica set,
+        # the container itself starts mongod exactly as values-direct-start.yaml does (replica set,
         # keyfile, --auth), then performs the same idempotent initialisation from inside its own process,
         # through the localhost exception, with no kubectl exec:
         #   - replSetInitiate when the member has no replica set configuration;

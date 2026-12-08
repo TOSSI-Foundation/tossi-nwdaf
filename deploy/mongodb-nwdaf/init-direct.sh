@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 TOSSI Foundation
 # SPDX-License-Identifier: Apache-2.0
 #
-# Initializes the dedicated NWDAF MongoDB started by values-lab-direct-start.yaml: replica set
+# Initializes the dedicated NWDAF MongoDB started by values-direct-start.yaml: replica set
 # rsnwdaf (one member), root user, and user nwdaf with readWrite on database nwdaf. It runs in the
 # mongodb container through the localhost exception, reads the passwords from the mounted Secret
 # files, and never prints them. Running it again changes nothing.

@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Persistence for the dedicated MongoDB instead of emptyDir, for a cluster without a
-# StorageClass: the claim binds only to the static PersistentVolume of pv-node1-phase3.yaml
+# StorageClass: the claim binds only to the static PersistentVolume of pv-node1.yaml
 # (storageClass "-" renders storageClassName "", which disables dynamic provisioning). The
 # StatefulSet's volumeClaimTemplates are immutable, so switching an existing release to it means
 # deleting and recreating the StatefulSet; with emptyDir the data does not survive that anyway.
 #
-# Use it as the last -f, after values.yaml and values-lab-self-init.yaml (or
-# values-lab-direct-start.yaml).
+# Use it as the last -f, after values.yaml and values-self-init.yaml (or
+# values-direct-start.yaml).
 persistence:
   enabled: true
   storageClass: "-"
