@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+#
+# One-off Job in nwdaf-store that runs role-verify.js as the user nwdaf-mtlf (read-only: its
+# writes are refused by authorisation). It needs only the user's own password, from its Secret.
+#   kubectl -n nwdaf-store apply -f role-verify-job.yaml
+#   kubectl -n nwdaf-store logs job/nwdaf-mtlf-role-verify     (ends with ALL PASS)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nwdaf-mtlf-role-verify
+  namespace: nwdaf-store
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: {nwdaf-mongodb-client: "true", app: nwdaf-mtlf-role}
+    spec:
+      restartPolicy: Never
+      securityContext: {runAsNonRoot: true, runAsUser: 1001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+      - name: mongosh
+        image: docker.io/bitnamilegacy/mongodb:8.0.13-debian-12-r0
+        imagePullPolicy: IfNotPresent
+        command: [mongosh, --quiet, --nodb, --file, /js/verify.js]
+        env:
+        - {name: MONGO_HOST, value: "nwdaf-mongodb-0.nwdaf-mongodb-headless.nwdaf-store.svc.cluster.local:27017"}
+        - {name: MONGO_RS, value: rsnwdaf}
+        - name: MTLF_DB_PASSWORD
+          valueFrom: {secretKeyRef: {name: nwdaf-mtlf-db-password, key: password}}
+        securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+        resources: {limits: {cpu: 500m, memory: 256Mi}}
+        volumeMounts:
+        - {name: js, mountPath: /js, readOnly: true}
+        - {name: tmp, mountPath: /tmp}
+      volumes:
+      - name: js
+        configMap: {name: nwdaf-mtlf-role-js}
+      - name: tmp
+        emptyDir: {}

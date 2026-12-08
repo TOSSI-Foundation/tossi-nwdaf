@@ -1,0 +1,81 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+#
+# The NWDAF MTLF (Model Training logical function) next to the TossiCore NWDAF (AnLF), in the
+# NWDAF's namespace. Not part of the TossiCore Helm release: apply with
+#   kubectl -n aether-5gc apply -f deploy/mtlf/mtlf.yaml
+# It reads the NWDAF's one-minute aggregates as its own MongoDB user nwdaf-mtlf (role
+# mtlfHistoryReader: find on nwdaf.agg_series only; URL Secret nwdaf-mtlf-mongodb-url, provisioned
+# with deploy/mtlf/mongodb/README.md), never with the NWDAF's own nwdaf-mongodb-url: the MTLF refuses
+# to start with a credential broader than that. It keeps its model registry on a PersistentVolume, serves
+# Nnwdaf_MLModelProvision at http://nwdaf-mtlf:8080 and verifies the AnLF's https callback
+# with the control-plane CA (5g-control-plane-ca). Point the NWDAF at it with
+#   analytics.prediction.mtlf.apiRoot: http://nwdaf-mtlf:8080
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nwdaf-mtlf-registry
+  labels: {app: nwdaf-mtlf}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nwdaf-mtlf
+  labels: {app: nwdaf-mtlf}
+spec:
+  selector: {app: nwdaf-mtlf}
+  ports:
+  - {name: sbi, port: 8080, targetPort: 8080}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nwdaf-mtlf
+  labels: {app: nwdaf-mtlf}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}  # one writer of the registry volume
+  selector:
+    matchLabels: {app: nwdaf-mtlf}
+  template:
+    metadata:
+      labels: {app: nwdaf-mtlf}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001}
+      containers:
+      - name: mtlf
+        image: 127.0.0.1:5000/nwdaf-mtlf:2.0.0-rc1
+        imagePullPolicy: Never
+        args: [python, -m, nwdaf_mtlf.server, --registry, /data/registry, --base-url, "http://nwdaf-mtlf:8080",
+               --bind, "0.0.0.0:8080", --mongo-url-file, /etc/nwdaf/mongodb/url, --database, nwdaf,
+               --train-every, 6h, --notify-ca, /etc/mtlf/ca/ca.crt,
+               # Serve a model only up to the horizon where it beat the seasonal-naive baseline
+               # on a selection day and again on a confirmation day.
+               --horizon-limited,
+               # Nnwdaf_MLModelMonitor at the AnLF: retrain a model whose accuracy falls below 50 %.
+               --anlf-api-root, "https://nwdaf.aether-5gc.svc.cluster.local:29520", --accuracy-threshold, "50",
+               # Training is OFF as shipped: a since in the future makes every training run return
+               # before reading data. To train, set the UTC start of the history to learn from
+               # (at least two days before the first run). Promotion stays manual (no --auto-promote).
+               --history-since, "2100-01-01T00:00:00Z"]
+        ports: [{containerPort: 8080, name: sbi}]
+        readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 10}
+        livenessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 30, failureThreshold: 4}
+        resources:
+          requests: {cpu: 50m, memory: 128Mi}
+          limits: {cpu: "1", memory: 1Gi}
+        securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+        volumeMounts:
+        - {name: registry, mountPath: /data/registry}
+        - {name: mongodb-url, mountPath: /etc/nwdaf/mongodb, readOnly: true}
+        - {name: ca, mountPath: /etc/mtlf/ca, readOnly: true}
+      volumes:
+      - name: registry
+        persistentVolumeClaim: {claimName: nwdaf-mtlf-registry}
+      - name: mongodb-url
+        secret: {secretName: nwdaf-mtlf-mongodb-url, defaultMode: 0400, items: [{key: url, path: url}]}
+      - name: ca
+        secret: {secretName: 5g-control-plane-ca, items: [{key: ca.crt, path: ca.crt}]}

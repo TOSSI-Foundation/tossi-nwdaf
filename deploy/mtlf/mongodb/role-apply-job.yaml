@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+#
+# One-off Job in nwdaf-store that runs role-apply.js against the nwdaf-mongodb replica set (see
+# README.md). For the rollback, set SCRIPT to rollback.js. No kubectl exec into the database pod;
+# no password in argv, Helm values, the ConfigMap or this spec: both passwords come from Secrets
+# as environment variables. The label nwdaf-mongodb-client=true is admitted by the chart's
+# NetworkPolicy nwdaf-mongodb. The image is the database's own (it has mongosh).
+#   kubectl -n nwdaf-store create configmap nwdaf-mtlf-role-js --from-file=apply.js=role-apply.js \
+#     --from-file=verify.js=role-verify.js --from-file=rollback.js=role-rollback.js
+#   kubectl -n nwdaf-store apply -f role-apply-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nwdaf-mtlf-role-apply
+  namespace: nwdaf-store
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: {nwdaf-mongodb-client: "true", app: nwdaf-mtlf-role}
+    spec:
+      restartPolicy: Never
+      securityContext: {runAsNonRoot: true, runAsUser: 1001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+      - name: mongosh
+        image: docker.io/bitnamilegacy/mongodb:8.0.13-debian-12-r0
+        imagePullPolicy: IfNotPresent
+        command: [mongosh, --quiet, --nodb, --file, /js/$(SCRIPT)]
+        env:
+        - {name: SCRIPT, value: apply.js}
+        - {name: MONGO_HOST, value: "nwdaf-mongodb-0.nwdaf-mongodb-headless.nwdaf-store.svc.cluster.local:27017"}
+        - {name: MONGO_RS, value: rsnwdaf}
+        - {name: ROOT_USER, value: root}
+        - name: ROOT_PW
+          valueFrom: {secretKeyRef: {name: nwdaf-mongodb-auth, key: mongodb-root-password}}
+        - name: MTLF_DB_PASSWORD
+          valueFrom: {secretKeyRef: {name: nwdaf-mtlf-db-password, key: password, optional: true}}
+        securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+        resources: {limits: {cpu: 500m, memory: 256Mi}}
+        volumeMounts:
+        - {name: js, mountPath: /js, readOnly: true}
+        - {name: tmp, mountPath: /tmp}
+      volumes:
+      - name: js
+        configMap: {name: nwdaf-mtlf-role-js}
+      - name: tmp
+        emptyDir: {}

@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+#
+# Lets the MTLF (app=nwdaf-mtlf in aether-5gc) reach the NWDAF MongoDB. The nwdaf-mongodb
+# chart's own policy admits only the NWDAF (app=nwdaf); NetworkPolicies are additive, so this
+# separate one leaves the chart's untouched.
+#   kubectl apply -f deploy/mtlf/mongodb-access.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: nwdaf-mongodb-mtlf
+  namespace: nwdaf-store
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: mongodb
+      app.kubernetes.io/instance: nwdaf-mongodb
+      app.kubernetes.io/name: mongodb
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: aether-5gc}
+      podSelector:
+        matchLabels: {app: nwdaf-mtlf}
+    ports:
+    - {port: 27017, protocol: TCP}
