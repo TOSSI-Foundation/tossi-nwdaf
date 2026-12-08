@@ -3,18 +3,18 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-// Package corecompat checks that the NWDAF's wire types and interop rules cope with
+// Package sdcorecompat checks that the NWDAF's wire types and interop rules cope with
 // what the TossiCore network functions actually send.
 //
-// The bodies in test/fixtures/core were produced by test/fixtures/core/generator,
-// which serialises the NFs' OpenAPI library v2.2.5 models (the version TossiCore pins) with
+// The bodies in test/fixtures/sdcore were produced by test/fixtures/sdcore/generator,
+// which serialises omec-project/openapi v2.2.5 models (the version TossiCore pins) with
 // the same encoder the TossiCore NRF, AMF and SMF use. The status codes and headers below
 // are the ones those NFs set (file and line references in internal/sbi/interop).
 //
 // These are fixture and in-process tests. They do not prove interoperation with a running
 // TossiCore deployment; the real-NRF and compose suites in test/integration run against TossiCore
 // images.
-package corecompat
+package sdcorecompat
 
 import (
 	"bytes"
@@ -43,16 +43,16 @@ const (
 
 func fixture(t *testing.T, name string) []byte {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("..", "fixtures", "core", name))
+	b, err := os.ReadFile(filepath.Join("..", "fixtures", "sdcore", name))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return b
 }
 
-// TestTossiCoreBodiesAgainst3GPP documents which TossiCore bodies conform to the Rel-18
+// TestSDCoreBodiesAgainst3GPP documents which TossiCore bodies conform to the Rel-18
 // schemas and why the others do not. The NWDAF must accept all of them anyway.
-func TestTossiCoreBodiesAgainst3GPP(t *testing.T) {
+func TestSDCoreBodiesAgainst3GPP(t *testing.T) {
 	cases := []struct {
 		fixture, file, schema string
 		conformant            bool
@@ -218,9 +218,9 @@ func TestDecodeNRFSubscriptionAndAMFCreated(t *testing.T) {
 	}
 }
 
-// fakeTossiCore reproduces the status codes, headers and bodies of the TossiCore NRF, AMF and
+// fakeSDCore reproduces the status codes, headers and bodies of the TossiCore NRF, AMF and
 // SMF for the operations the NWDAF uses.
-func fakeTossiCore(t *testing.T) *httptest.Server {
+func fakeSDCore(t *testing.T) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
 	respond := func(status int, location string, body []byte) http.HandlerFunc {
@@ -283,10 +283,10 @@ func do(t *testing.T, method, url string, body []byte) reply {
 	return reply{status: resp.StatusCode, header: resp.Header, body: b}
 }
 
-// TestTossiCoreResponseDeviationsOverHTTP applies the interop rules to real HTTP exchanges
+// TestSDCoreResponseDeviationsOverHTTP applies the interop rules to real HTTP exchanges
 // that reproduce the TossiCore behaviour, including the missing Location headers.
-func TestTossiCoreResponseDeviationsOverHTTP(t *testing.T) {
-	srv := fakeTossiCore(t)
+func TestSDCoreResponseDeviationsOverHTTP(t *testing.T) {
+	srv := fakeSDCore(t)
 
 	t.Run("NRF register: 201 with Location", func(t *testing.T) {
 		r := do(t, http.MethodPut, srv.URL+"/nnrf-nfm/v1/nf-instances/"+nwdafID, nil)

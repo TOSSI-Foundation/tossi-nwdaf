@@ -1,11 +1,11 @@
 # SPDX-FileCopyrightText: 2026 TOSSI Foundation
 # SPDX-License-Identifier: Apache-2.0
 #
-# The AMF configuration of an Aether TossiCore deployment (aether-5gc/amf), reduced to what the
+# The AMF configuration of a TossiCore deployment (aether-5gc/amf), reduced to what the
 # compose suite exercises: plain http, no database store, no Kafka, no NRF cache, no telemetry.
 # webuiUri is unreachable, so the AMF receives no access and mobility configuration and does
 # not register in the NRF; its Namf_EventExposure service answers regardless.
-info: {version: 1.0.0, description: AMF S15 compose configuration}
+info: {version: 1.0.0, description: AMF compose test configuration}
 configuration:
   amfName: AMF
   amfId: cafe00

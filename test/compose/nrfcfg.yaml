@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 TOSSI Foundation
 # SPDX-License-Identifier: Apache-2.0
 #
-# The ConfigMap aether-5gc/nrf of an Aether TossiCore deployment, as scripts/realnrf.sh uses
+# The ConfigMap aether-5gc/nrf of a TossiCore deployment, as scripts/realnrf.sh uses
 # it, except: this compose MongoDB, plain http, nfKeepAliveTime 10 s (the heartbeat scenario
 # then takes seconds, not minutes), and an unreachable webuiUri.
-info: {version: 1.0.0, description: NRF S15 compose configuration}
+info: {version: 1.0.0, description: NRF compose test configuration}
 configuration:
   MongoDBName: aether
   MongoDBUrl: mongodb://mongo:27017/?replicaSet=rs0

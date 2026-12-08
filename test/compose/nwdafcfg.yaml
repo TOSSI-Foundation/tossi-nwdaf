@@ -5,12 +5,12 @@
 # the store enabled, the AMF and SMF as static producers, and short expiries (2 min, renewed
 # half-way) so that renewal shows within the run. Status subscriptions stay off (the default:
 # discovery only).
-info: {version: 1.0.0, description: NWDAF S15 compose configuration}
+info: {version: 1.0.0, description: NWDAF compose test configuration}
 configuration:
   nwdafName: NWDAF
   plmnList: [{mcc: "001", mnc: "01"}]
   nrfUri: http://nrf:29510
-  sbi: {scheme: http, bindingIPv4: 0.0.0.0, registerIPv4: nwdaf.s15.test, port: 29520}
+  sbi: {scheme: http, bindingIPv4: 0.0.0.0, registerIPv4: nwdaf.compose.test, port: 29520}
   sbiClient: {timeout: 10s, h2c: true}
   serviceNameList: [nnwdaf-eventssubscription, nnwdaf-analyticsinfo]
   nwdafInfo: {servingNfTypeList: [AMF, SMF]}
