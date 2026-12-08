@@ -102,8 +102,8 @@ func TestNotReadyIsUnavailable(t *testing.T) {
 	}
 }
 
-// TestWithClientOptionsRedactsPassword (defect N4): an unparsable URL is refused without its
-// password in the error.
+// TestWithClientOptionsRedactsPassword: an unparsable URL is refused without its password in
+// the error.
 func TestWithClientOptionsRedactsPassword(t *testing.T) {
 	_, err := withClientOptions("mongodb://nwdaf:s3cret@nwdaf mongodb:27017/nwdaf", 5*time.Second)
 	if err == nil {

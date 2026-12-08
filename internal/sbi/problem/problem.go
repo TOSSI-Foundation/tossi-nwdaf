@@ -88,14 +88,14 @@ func Write(w http.ResponseWriter, pd *gen.ProblemDetails) {
 	}
 	body, err := json.Marshal(pd)
 	if err != nil {
-		logger.SbiLog.Errorw("Problem details could not be encoded", "error", err)
+		logger.SbiLog.Errorf("encode ProblemDetails: %v", err)
 		body = []byte(`{"status":500,"cause":"` + SystemFailure + `"}`)
 		status = http.StatusInternalServerError
 	}
 	w.Header().Set("Content-Type", ContentType)
 	w.WriteHeader(status)
 	if _, err := w.Write(body); err != nil {
-		logger.SbiLog.Debugw("Write ProblemDetails", "problem_details", err)
+		logger.SbiLog.Debugf("write ProblemDetails: %v", err)
 	}
 }
 

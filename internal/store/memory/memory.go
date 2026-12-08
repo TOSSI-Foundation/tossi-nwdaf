@@ -24,18 +24,24 @@ import (
 // Options configures New.
 type Options struct {
 	Clock clock.Clock
+	// HistoryRetention is how long history points are kept (default DefaultHistoryRetention).
+	HistoryRetention time.Duration
 }
 
 // Store is safe for concurrent use. Records are copied in and out, so callers cannot
 // change stored state through a returned value.
 type Store struct {
-	mu     sync.Mutex
-	opts   Options
-	closed bool
-	subs   map[string]store.Subscription // by CorrID
-	keys   map[string]string             // Key -> CorrID
-	nb     map[string]store.NBSubscription
-	meta   *store.Meta
+	mu      sync.Mutex
+	opts    Options
+	closed  bool
+	subs    map[string]store.Subscription // by CorrID
+	keys    map[string]string             // Key -> CorrID
+	nb      map[string]store.NBSubscription
+	meta    *store.Meta
+	hist    map[historyKey]store.HistoryPoint
+	acc     map[string]store.AccuracyGroup
+	mstates map[string]store.ModelState
+	pending map[string]store.PendingPrediction
 }
 
 // New returns an empty store.

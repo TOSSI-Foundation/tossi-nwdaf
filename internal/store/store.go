@@ -16,8 +16,8 @@
 //   - Update and Delete are compare-and-set on a revision; repeating an Update that
 //     already landed (same transition ID) returns the stored record.
 //
-// Raw Event Exposure notifications are not stored (D-ALL-7 P1: zero-day retention of UE-level
-// payloads at rest); they are processed in memory by the data collection.
+// Raw Event Exposure notifications are not stored (privacy rule: aggregates only, zero-day
+// retention of UE-level payloads at rest); they are processed in memory by the data collection.
 package store
 
 import (
@@ -195,6 +195,14 @@ type Store interface {
 	Subscriptions() Subscriptions
 	NBSubscriptions() NBSubscriptions
 	Meta() MetaStore
+	// History holds the historical aggregates (history.go).
+	History() History
+	// Accuracy holds the prediction accuracy groups (accuracy.go).
+	Accuracy() Accuracy
+	// PendingPredictions holds the predictions not judged yet (pending.go).
+	PendingPredictions() PendingPredictions
+	// ModelStates holds the lifecycle states of MTLF model artefacts (modelstate.go).
+	ModelStates() ModelStates
 	Close(ctx context.Context) error
 }
 

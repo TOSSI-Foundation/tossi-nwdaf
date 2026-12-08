@@ -8,7 +8,7 @@
 // which deviate from 3GPP in the following ways:
 //
 //   - the NRF returns NF profiles with Go field names ("NfInstanceId") and explicit
-//     nulls, because the OpenAPI library's models.NFProfile has no JSON tags
+//     nulls, because omec-project/openapi models.NFProfile has no JSON tags
 //     (nrf/producer/nf_management.go:505-509);
 //   - NRF status notifications never carry nfProfile, although TS 29.510 requires it for
 //     NF_REGISTERED and NF_PROFILE_CHANGED (nrf/producer/nf_management.go:860-863);

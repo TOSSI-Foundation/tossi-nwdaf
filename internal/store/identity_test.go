@@ -8,11 +8,13 @@ package store
 import (
 	"strings"
 	"testing"
+
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/testids"
 )
 
 // amfBody is shaped like a TS 29.518 AmfEventNotification with one report.
-const amfBody = `{"notifyCorrelationId":"c1","reportList":[{"type":"REGISTRATION_STATE_REPORT",` +
-	`"state":{"active":true},"timeStamp":"2026-10-16T08:00:00Z","supi":"imsi-001010000000001"}]}`
+var amfBody = `{"notifyCorrelationId":"c1","reportList":[{"type":"REGISTRATION_STATE_REPORT",` +
+	`"state":{"active":true},"timeStamp":"2026-10-16T08:00:00Z","supi":"` + testids.SUPI(1) + `"}]}`
 
 func mustID(t *testing.T, kind Kind, corrID, producer, body string) string {
 	t.Helper()
@@ -29,7 +31,7 @@ func TestNotificationIDStableAcrossEncodings(t *testing.T) {
 		t.Fatalf("unexpected ID format %q", want)
 	}
 	// The same notification resent by the producer, with other white space and key order.
-	resent := `{ "reportList" : [ { "timeStamp":"2026-10-16T08:00:00Z", "supi":"imsi-001010000000001",
+	resent := `{ "reportList" : [ { "timeStamp":"2026-10-16T08:00:00Z", "supi":"` + testids.SUPI(1) + `",
 		"state":{"active":true}, "type":"REGISTRATION_STATE_REPORT" } ],
 		"notifyCorrelationId" : "c1" }`
 	if got := mustID(t, KindAMFEventExposure, "c1", "amf-1", resent); got != want {

@@ -22,6 +22,7 @@ var indexes = []struct {
 	{collSubscriptions, mongoapi.IndexSpec{Name: "key_unique", Keys: mongoapi.AscendingKeys("key"), Unique: true}},
 	{collSubscriptions, mongoapi.IndexSpec{Name: "state_nextAttemptAt", Keys: mongoapi.AscendingKeys("state", "nextAttemptAt")}},
 	{collNBSubscriptions, mongoapi.IndexSpec{Name: "notificationUri", Keys: mongoapi.AscendingKeys("notificationUri")}},
+	{collHistory, mongoapi.IndexSpec{Name: "series_key_start", Keys: mongoapi.AscendingKeys("series", fieldHistoryKey, fieldHistoryStart)}},
 }
 
 // ensureIndexes makes one attempt at every index, each bounded by OperationTimeout; the
@@ -41,6 +42,15 @@ func (s *Store) ensureIndexes(ctx context.Context, client *mongoapi.MongoClient)
 		default:
 			return errors.Join(blocked, fmt.Errorf("index %s on %s: %w", ix.spec.Name, ix.coll, err))
 		}
+	}
+	if err := s.ensureTTL(ctx, client, collAccuracy, fieldAccuracyUpdated, accuracyTTLName); err != nil {
+		return err
+	}
+	if err := s.ensureTTL(ctx, client, collPending, fieldPendingMade, pendingTTLName); err != nil {
+		return err
+	}
+	if err := s.ensureHistoryTTL(ctx, client); err != nil {
+		return errors.Join(blocked, err)
 	}
 	if fault := s.indexFault.Load(); fault != nil {
 		return errors.Join(blocked, *fault)

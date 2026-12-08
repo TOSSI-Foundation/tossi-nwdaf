@@ -26,7 +26,7 @@ import (
 )
 
 // Collections of database nwdaf. A legacy sb_notifications collection (raw notifications,
-// stored before D-ALL-7 P1) is never read, written or re-indexed.
+// stored by earlier versions) is never read, written or re-indexed.
 const (
 	collSubscriptions   = "sb_subscriptions"
 	collNBSubscriptions = "nb_subscriptions"
@@ -66,6 +66,9 @@ type Options struct {
 	// that a store reset (a MongoDB without persistence) gets its indexes back. Create
 	// does not rely on it: it confirms the unique key index itself (unique.go).
 	IndexCheckInterval time.Duration
+
+	// HistoryRetention is the TTL of the history collection (default DefaultHistoryRetention).
+	HistoryRetention time.Duration
 	// ConnectRetryMin and ConnectRetryMax bound the back-off of a connection attempt.
 	ConnectRetryMin, ConnectRetryMax time.Duration
 	// ProbeInterval is how often the manager pings the primary. RecoverAfter is how long
@@ -96,6 +99,9 @@ func (o *Options) applyDefaults() error {
 	if o.IndexCheckInterval <= 0 {
 		o.IndexCheckInterval = DefaultIndexCheckInterval
 	}
+	if o.HistoryRetention > MaxHistoryRetention {
+		return errors.New("mongo store: HistoryRetention above the MongoDB TTL limit")
+	}
 	if o.ConnectRetryMin <= 0 {
 		o.ConnectRetryMin = DefaultConnectRetryMin
 	}
@@ -123,6 +129,10 @@ func (o *Options) applyDefaults() error {
 type collections struct {
 	client        *mongoapi.MongoClient
 	subs, nb, met *mongodriver.Collection // majority write and read concern
+	hist          *mongodriver.Collection // history aggregates (history.go)
+	acc           *mongodriver.Collection // prediction accuracy (accuracy.go)
+	pend          *mongodriver.Collection // pending predictions (pending.go)
+	mst           *mongodriver.Collection // model lifecycle states (modelstate.go)
 
 	ctx    context.Context // ends when the client is retired; every call's context follows it
 	cancel context.CancelFunc
@@ -274,9 +284,10 @@ func (s *Store) publish(cols *collections, result checkResult) {
 		s.setLast(nil)
 		s.unique.confirm()
 		s.initialised.Store(true)
-		logger.DbLog.Infow("MongoDB store ready", "database", s.opts.Database)
+		logger.DbLog.Infof("MongoDB store ready: database %s", s.opts.Database)
 	} else {
-		logger.DbLog.Warnw("MongoDB store ready, but its unique key index is not confirmed: Create is refused until it is", "why", s.unique.reason())
+		logger.DbLog.Warnf("MongoDB store ready with the unique key index unconfirmed (Create is refused until it is): %v",
+			s.unique.reason())
 	}
 	s.cols.Store(cols)
 }
@@ -298,7 +309,7 @@ func (s *Store) dial(ctx context.Context) *mongoapi.MongoClient {
 		}
 		s.setLast(err)
 		s.contact(false)
-		logger.DbLog.Warnw("MongoDB not reachable, retrying", "retry_in", wait, "error", err)
+		logger.DbLog.Warnf("MongoDB not reachable, retrying in %s: %v", wait, err)
 		if !s.sleep(ctx, wait) {
 			return nil
 		}
@@ -325,7 +336,7 @@ func (s *Store) connect(ctx context.Context) *collections {
 		}
 		err = s.explainIndexError(ctx, client, err)
 		s.setLast(err)
-		logger.DbLog.Warnw("MongoDB indexes not ensured, retrying", "retry_in", wait, "error", err)
+		logger.DbLog.Warnf("MongoDB indexes not ensured, retrying in %s: %v", wait, err)
 		if !s.sleep(ctx, wait) {
 			s.disconnect(client)
 			return nil
@@ -357,7 +368,7 @@ func (s *Store) watch(ctx context.Context, cols *collections, first checkResult)
 			if replace, down := sc.probed(clk.Now(), ok); replace {
 				err := fmt.Errorf("mongo store: no usable primary for %s; replacing the client", down.Round(time.Second))
 				s.setLast(err)
-				logger.DbLog.Warnw("Watch failed", "error", err)
+				logger.DbLog.Warn(err)
 				return true
 			}
 		}
@@ -390,7 +401,7 @@ func (s *Store) retire(c *collections) {
 	<-c.drained
 	s.disconnect(c.client)
 	if busy {
-		logger.DbLog.Debugw("MongoDB client retired after its calls ended")
+		logger.DbLog.Debug("MongoDB client retired after its calls ended")
 	}
 }
 
@@ -414,6 +425,10 @@ func (s *Store) collectionsFor(client *mongoapi.MongoClient) *collections {
 		subs:    db.Collection(collSubscriptions, majority),
 		nb:      db.Collection(collNBSubscriptions, majority),
 		met:     db.Collection(collMeta, majority),
+		hist:    db.Collection(collHistory, majority),
+		acc:     db.Collection(collAccuracy, majority),
+		pend:    db.Collection(collPending, majority),
+		mst:     db.Collection(collModelStates, majority),
 		ctx:     ctx,
 		cancel:  cancel,
 		drained: make(chan struct{}),
@@ -434,7 +449,7 @@ func (s *Store) disconnect(client *mongoapi.MongoClient) {
 	ctx, cancel := context.WithTimeout(context.Background(), DefaultShutdownTimeout)
 	defer cancel()
 	if err := client.Client.Disconnect(ctx); err != nil {
-		logger.DbLog.Warnw("MongoDB disconnect failed", "error", err)
+		logger.DbLog.Warnf("MongoDB disconnect: %v", err)
 	}
 	s.openClients.Add(-1)
 }

@@ -22,7 +22,6 @@ import (
 	"runtime/debug"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/interop"
@@ -89,18 +88,13 @@ func Group(engine *gin.Engine, api, version string) *gin.RouterGroup {
 	return engine.Group("/"+api+"/"+version, mediaType())
 }
 
-// accessLog writes one TossiCore line per request, with the path only (the query string is not logged):
-// "GET /nnwdaf-analyticsinfo/v1/analytics  status=200 client=10.42.166.182 took=1.2ms".
+// accessLog writes one line per request, in the TossiCore util's format, with the path only: the
+// query string is not logged.
 func accessLog() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		start := time.Now()
 		c.Next()
-		fields := []interface{}{"status", c.Writer.Status(), "client", c.ClientIP(),
-			"took", time.Since(start).Round(time.Microsecond)}
-		if msg := c.Errors.ByType(gin.ErrorTypePrivate).String(); msg != "" {
-			fields = append(fields, "error", msg)
-		}
-		logger.GinLog.Infow(c.Request.Method+" "+c.Request.URL.Path, fields...)
+		logger.GinLog.Infof("| %3d | %15s | %-7s | %s | %s", c.Writer.Status(), c.ClientIP(), c.Request.Method,
+			c.Request.URL.Path, c.Errors.ByType(gin.ErrorTypePrivate).String())
 	}
 }
 
@@ -112,7 +106,7 @@ func recovery() gin.HandlerFunc {
 				if err, ok := p.(error); ok && errors.Is(err, http.ErrAbortHandler) {
 					panic(p) // the client went away; let net/http handle it
 				}
-				logger.SbiLog.Errorw("Panic while serving a request", "method", c.Request.Method, "path", c.Request.URL.Path, "panic", fmt.Sprint(p), "stack", string(debug.Stack()))
+				logger.SbiLog.Errorf("panic serving %s %s: %v\n%s", c.Request.Method, c.Request.URL.Path, p, debug.Stack())
 				if !c.Writer.Written() {
 					problem.Abort(c, problem.New(http.StatusInternalServerError, problem.SystemFailure, ""))
 				} else {

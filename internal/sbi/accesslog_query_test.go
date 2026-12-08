@@ -5,12 +5,10 @@
 
 package sbi
 
-// Defect N3 (V1 readiness review): the access log must not record the query string. A
-// consumer's tgt-ue carries UE identifiers (SUPIs, GPSIs), and was logged at Info even when the
-// request was refused.
+// The access log must not record the query string: a consumer's tgt-ue carries UE identifiers
+// (SUPIs, GPSIs), which would otherwise be logged at Info, even when the request is refused.
 
 import (
-	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -20,8 +18,8 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 )
 
-// TestAccessLogOmitsQuery: one access-log line per request, "GET <path>" with the status as a field, and none of
-// the query in the message or in any field.
+// TestAccessLogOmitsQuery: one access-log line per request, with the status, method and path,
+// and none of the query.
 func TestAccessLogOmitsQuery(t *testing.T) {
 	core, logs := observer.New(zap.DebugLevel)
 	saved := logger.GinLog
@@ -38,14 +36,12 @@ func TestAccessLogOmitsQuery(t *testing.T) {
 	if len(entries) != 1 {
 		t.Fatalf("%d access-log entries, want 1: %v", len(entries), entries)
 	}
-	entry := entries[0]
-	if want := http.MethodGet + " " + itemsPath; entry.Message != want {
-		t.Errorf("access log message %q, want %q", entry.Message, want)
+	line := entries[0].Message
+	for _, want := range []string{"200", http.MethodGet, itemsPath} {
+		if !strings.Contains(line, want) {
+			t.Errorf("access log %q lacks %q", line, want)
+		}
 	}
-	if got := entry.ContextMap()["status"]; got != int64(http.StatusOK) {
-		t.Errorf("access log status = %v, want %d", got, http.StatusOK)
-	}
-	line := fmt.Sprint(entry.Message, " ", entry.ContextMap())
 	for _, leak := range []string{marker, "tgt-ue", "supis", "?", "NF_LOAD"} {
 		if strings.Contains(line, leak) {
 			t.Errorf("access log %q contains the query (%q)", line, leak)

@@ -112,7 +112,7 @@ func (s *Store) confirmUniqueKey(ctx context.Context, cols *collections) error {
 				s.unique.invalidate(errUniqueKeyBuilding)
 			default:
 				s.unique.invalidate(errors.New("unique key index missing (store reset?)"))
-				logger.DbLog.Warnw("MongoDB unique key index missing: Create waits until it is recreated")
+				logger.DbLog.Warn("MongoDB unique key index missing; Create waits until it is recreated")
 			}
 		}
 		s.kickIndexes()
@@ -219,11 +219,11 @@ func (s *Store) checkIndexes(ctx context.Context, cols *collections) checkResult
 	switch {
 	case mongodriver.IsDuplicateKeyError(err):
 		s.unique.invalidate(err)
-		logger.DbLog.Errorw("MongoDB unique key index cannot be built: Create is refused", "error", err)
+		logger.DbLog.Errorf("MongoDB unique key index cannot be built; Create is refused: %v", err)
 		return checkDuplicates
 	case errors.Is(err, errUniqueKeyBuilding):
 		s.unique.invalidate(err)
-		logger.DbLog.Warnw("MongoDB index check failed", "error", err)
+		logger.DbLog.Warnf("MongoDB index check: %v", err)
 	default:
 		// Another index failed. The gate guards key_unique alone: when it is
 		// in place the gate opens, as it stays open on a store that was never replaced;
@@ -233,7 +233,7 @@ func (s *Store) checkIndexes(ctx context.Context, cols *collections) checkResult
 		} else {
 			s.unique.failed(err)
 		}
-		logger.DbLog.Warnw("MongoDB index check failed", "error", err)
+		logger.DbLog.Warnf("MongoDB index check failed: %v", err)
 	}
 	return checkFailed
 }

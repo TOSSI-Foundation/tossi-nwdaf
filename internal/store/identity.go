@@ -59,9 +59,23 @@ func SubscriptionKey(kind Kind, producer, scope string) string {
 //   - Canonicalization keeps numbers as written ("1.0" and "1" differ), keeps the last
 //     of duplicate object keys, and replaces invalid UTF-8 in strings with U+FFFD.
 func NotificationID(kind Kind, corrID, producer string, body []byte) (string, error) {
-	canonical, err := CanonicalJSON(body)
+	in, err := NotificationIDInput(kind, corrID, producer, body)
 	if err != nil {
 		return "", err
+	}
+	sum := sha256.Sum256(in)
+	return notificationIDVersion + "-" + hex.EncodeToString(sum[:]), nil
+}
+
+// NotificationIDInput is the canonical, length-prefixed input of NotificationID: the version,
+// then kind, correlation ID, producer and the canonical body, each as ";<length>:<value>". The
+// duplicate check of data collection keys it with a per-window random key (HMAC-SHA-256) instead
+// of hashing it plainly. It holds the whole body (the UE identity in it included): the caller
+// uses it at once and keeps nothing of it.
+func NotificationIDInput(kind Kind, corrID, producer string, body []byte) ([]byte, error) {
+	canonical, err := CanonicalJSON(body)
+	if err != nil {
+		return nil, err
 	}
 	var b strings.Builder
 	b.WriteString(notificationIDVersion)
@@ -69,8 +83,7 @@ func NotificationID(kind Kind, corrID, producer string, body []byte) (string, er
 	writeField(&b, corrID)
 	writeField(&b, producer)
 	writeField(&b, string(canonical))
-	sum := sha256.Sum256([]byte(b.String()))
-	return notificationIDVersion + "-" + hex.EncodeToString(sum[:]), nil
+	return []byte(b.String()), nil
 }
 
 // CanonicalJSON re-encodes one JSON value with object keys sorted, insignificant white

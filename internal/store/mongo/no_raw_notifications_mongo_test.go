@@ -7,9 +7,9 @@
 
 package mongo
 
-// D-ALL-7 = P1 (owner decision, 2026-10-30): the store keeps no raw notifications. On a fresh
-// database it does not create the legacy collection sb_notifications; a legacy collection that
-// exists is left exactly as found (its documents and its indexes), for the owner's review.
+// Privacy rule (aggregates only, no UE identifier): the store keeps no raw notifications. On a
+// fresh database it does not create the legacy collection sb_notifications; a legacy collection
+// that exists is left exactly as found (its documents and its indexes), for the operator's review.
 
 import (
 	"context"
