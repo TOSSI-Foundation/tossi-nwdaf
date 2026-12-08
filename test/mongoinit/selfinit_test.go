@@ -65,8 +65,8 @@ func freePort(t *testing.T) int {
 	return l.Addr().(*net.TCPAddr).Port
 }
 
-// lab is one emulated pod: its secrets, data directory and port.
-type lab struct {
+// pod is one emulated pod: its secrets, data directory and port.
+type pod struct {
 	t                *testing.T
 	dir, secrets, db string
 	port             int
@@ -74,10 +74,10 @@ type lab struct {
 	runs             int
 }
 
-func newLab(t *testing.T) *lab {
+func newPod(t *testing.T) *pod {
 	t.Helper()
 	dir := t.TempDir()
-	l := &lab{
+	l := &pod{
 		t: t, dir: dir, secrets: filepath.Join(dir, "secrets"), db: filepath.Join(dir, "data", "db"),
 		port: freePort(t), mongod: tool(t, "NWDAF_TEST_MONGOD", "mongod"), mongosh: tool(t, "NWDAF_TEST_MONGOSH", "mongosh"),
 	}
@@ -90,13 +90,13 @@ func newLab(t *testing.T) *lab {
 	return l
 }
 
-func (l *lab) secret(name, value string) {
+func (l *pod) secret(name, value string) {
 	if err := os.WriteFile(filepath.Join(l.secrets, name), []byte(value), 0o600); err != nil {
 		l.t.Fatal(err)
 	}
 }
 
-func (l *lab) readyFile() string { return filepath.Join(l.dir, "ready") }
+func (l *pod) readyFile() string { return filepath.Join(l.dir, "ready") }
 
 // run is one container start of the script.
 type run struct {
@@ -122,7 +122,7 @@ func (s *safeBuffer) String() string {
 	return s.b.String()
 }
 
-func (l *lab) start() *run {
+func (l *pod) start() *run {
 	l.t.Helper()
 	l.runs++
 	// Not the test's context: the script is stopped with SIGTERM, as the kubelet stops it.
@@ -144,7 +144,10 @@ func (l *lab) start() *run {
 				l.t.Logf("cleanup: SIGTERM: %v", err)
 			}
 			select {
-			case <-r.done:
+			case err := <-r.done:
+				if err != nil {
+					l.t.Logf("cleanup: exited: %v", err)
+				}
 			case <-time.After(60 * time.Second):
 				if err := cmd.Process.Kill(); err != nil {
 					l.t.Logf("cleanup: kill: %v", err)
@@ -157,7 +160,7 @@ func (l *lab) start() *run {
 }
 
 // waitReady waits for the ready file, failing early if the script exits.
-func (l *lab) waitReady(r *run) {
+func (l *pod) waitReady(r *run) {
 	l.t.Helper()
 	deadline := time.Now().Add(readyTimeout)
 	for time.Now().Before(deadline) {
@@ -174,7 +177,7 @@ func (l *lab) waitReady(r *run) {
 }
 
 // stop sends SIGTERM and returns the exit code.
-func (l *lab) stop(r *run) int {
+func (l *pod) stop(r *run) int {
 	l.t.Helper()
 	if err := r.cmd.Process.Signal(syscall.SIGTERM); err != nil {
 		l.t.Fatal(err)
@@ -214,7 +217,7 @@ func noSecret(t *testing.T, out string) {
 	}
 }
 
-func (l *lab) client(user, password, db string) *mongodriver.Client {
+func (l *pod) client(user, password, db string) *mongodriver.Client {
 	l.t.Helper()
 	uri := fmt.Sprintf("mongodb://127.0.0.1:%d/?directConnection=true&serverSelectionTimeoutMS=20000", l.port)
 	o := options.Client().ApplyURI(uri)
@@ -235,7 +238,7 @@ func (l *lab) client(user, password, db string) *mongodriver.Client {
 
 // withStore opens the NWDAF's MongoDB store as user nwdaf (the URL the NWDAF gets from its
 // Secret) and retries f until the store answers, at most two minutes.
-func (l *lab) withStore(f func(*mongo.Store) error) {
+func (l *pod) withStore(f func(*mongo.Store) error) {
 	l.t.Helper()
 	s, err := mongo.Open(mongo.Options{
 		URL:      fmt.Sprintf("mongodb://nwdaf:%s@127.0.0.1:%d/nwdaf?authSource=nwdaf&replicaSet=rsnwdaf", nwdafPassword, l.port),
@@ -266,7 +269,7 @@ func ctx(t *testing.T) context.Context {
 
 // checkAccess: unauthenticated access is refused, root administers the replica set, and the
 // nwdaf user writes database nwdaf only.
-func (l *lab) checkAccess(wantDocs int64) {
+func (l *pod) checkAccess(wantDocs int64) {
 	t := l.t
 	t.Helper()
 	if _, err := l.client("", "", "").Database("nwdaf").ListCollectionNames(ctx(t), bson.D{}); err == nil {
@@ -307,7 +310,7 @@ func (l *lab) checkAccess(wantDocs int64) {
 // persistence check (a restart on the same data): initialised once, the data kept, nothing
 // re-created, clean exits, the ready file only while initialised.
 func TestFirstStartAndIdempotentRestart(t *testing.T) {
-	l := newLab(t)
+	l := newPod(t)
 	r1 := l.start()
 	l.waitReady(r1)
 	out := r1.out.String()
@@ -364,7 +367,7 @@ func TestFirstStartAndIdempotentRestart(t *testing.T) {
 // TestStaleReadyFileRemoved: a ready file left in the pod's /tmp by an earlier container (it
 // survives a container restart) does not make the new one ready before it has initialised.
 func TestStaleReadyFileRemoved(t *testing.T) {
-	l := newLab(t)
+	l := newPod(t)
 	if err := os.WriteFile(l.readyFile(), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -380,7 +383,7 @@ func TestStaleReadyFileRemoved(t *testing.T) {
 // users were never created (an earlier start stopped between the two) is completed through
 // the localhost exception.
 func TestPartialInitialisationIsCompleted(t *testing.T) {
-	l := newLab(t)
+	l := newPod(t)
 	if err := os.MkdirAll(l.db, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -425,7 +428,7 @@ print("primary " + db.hello().isWritablePrimary);`, l.port)
 // rotated password), the member is never reported ready, mongod keeps running, it retries, and
 // it still stops cleanly.
 func TestWrongPasswordStaysNotReady(t *testing.T) {
-	l := newLab(t)
+	l := newPod(t)
 	r1 := l.start()
 	l.waitReady(r1)
 	if code := l.stop(r1); code != 0 {
@@ -457,7 +460,7 @@ func TestWrongPasswordStaysNotReady(t *testing.T) {
 // TestMongodFailureEndsTheContainer: a mongod that cannot start ends the script with a non-zero
 // status (the kubelet restarts the container); nothing is reported ready.
 func TestMongodFailureEndsTheContainer(t *testing.T) {
-	l := newLab(t)
+	l := newPod(t)
 	if err := os.MkdirAll(filepath.Dir(l.db), 0o700); err != nil {
 		t.Fatal(err)
 	}

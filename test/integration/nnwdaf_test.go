@@ -51,7 +51,7 @@ func TestRuntimeServesNnwdaf(t *testing.T) {
 			"h2c":      client(protocols(false, false, true), nil),
 		} {
 			if status, body := do(t, c, http.MethodPost, base+"/nnwdaf-eventssubscription/v1/subscriptions", sub); status != 400 ||
-				!strings.Contains(body, `"MANDATORY_IE_INCORRECT"`) {
+				!strings.Contains(body, `"UNSPECIFIED_MSG_FAILURE"`) {
 				t.Errorf("%s POST: %d %s", name, status, body)
 			}
 			if status, body := do(t, c, http.MethodGet, base+"/nnwdaf-analyticsinfo/v1/analytics?event-id=NF_LOAD", ""); status != 400 ||

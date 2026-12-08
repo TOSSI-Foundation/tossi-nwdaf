@@ -63,13 +63,13 @@ func upfProfile(load int, beat string) map[string]any {
 			"sNssaiUpfInfoList": []any{map[string]any{
 				"sNssai": map[string]any{"sst": 1, "sd": "010203"}, "dnnUpfInfoList": []any{map[string]any{"dnn": "internet"}},
 			}},
-			"interfaceUpfInfoList": []any{map[string]any{"interfaceType": "N3", "ipv4EndpointAddresses": []any{"192.168.252.3"}}},
+			"interfaceUpfInfoList": []any{map[string]any{"interfaceType": "N3", "ipv4EndpointAddresses": []any{"203.0.113.3"}}},
 		},
 	}, load, beat)
 }
 
 func TestLoadOnlyNfTypes(t *testing.T) {
-	for _, mode := range []fakenrf.Mode{fakenrf.ThreeGPP, fakenrf.TossiCore} {
+	for _, mode := range []fakenrf.Mode{fakenrf.ThreeGPP, fakenrf.SDCore} {
 		t.Run(modeName[mode], func(t *testing.T) {
 			nrf := fakenrf.New(t, fakenrf.Options{Mode: mode})
 			nrf.Store(fakenrf.ProducerProfile(amf1, "AMF", "namf-evts", "10.0.0.1", 29518))

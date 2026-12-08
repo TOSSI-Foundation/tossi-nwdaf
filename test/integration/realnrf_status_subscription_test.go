@@ -13,7 +13,7 @@ package integration
 // does to NFRegister, and how discovery-only mode (nrf.statusSubscriptions false, the
 // default) follows producers. Every observation reads the
 // NRF's own MongoDB (aether.Subscriptions, aether.NfProfile) and is logged with a
-// timestamp; with NWDAF_OI14_EVIDENCE set to a directory, raw mongosh dumps are written
+// timestamp; with NWDAF_REALNRF_OUT_DIR set to a directory, raw mongosh dumps are written
 // there as well.
 
 import (
@@ -116,7 +116,7 @@ func (n *realNRF) profileDocs(t *testing.T) map[string]bson.M {
 	return out
 }
 
-// observe logs the persisted state with a timestamp and, with NWDAF_OI14_EVIDENCE set,
+// observe logs the persisted state with a timestamp and, with NWDAF_REALNRF_OUT_DIR set,
 // writes the raw documents of both collections as dumped by mongosh.
 func (n *realNRF) observe(t *testing.T, label string) ([]subDoc, map[string]bson.M) {
 	t.Helper()
@@ -127,7 +127,7 @@ func (n *realNRF) observe(t *testing.T, label string) ([]subDoc, map[string]bson
 	}
 	slices.Sort(ps)
 	t.Logf("[%s] NRF MongoDB %s: Subscriptions=%d %v; NfProfile=%d %v", stamp(), label, len(subs), subs, len(profiles), ps)
-	if dir := os.Getenv("NWDAF_OI14_EVIDENCE"); dir != "" {
+	if dir := os.Getenv("NWDAF_REALNRF_OUT_DIR"); dir != "" {
 		n.mongoshDump(t, filepath.Join(dir, fmt.Sprintf("%s-%s.json", t.Name(), label)))
 	}
 	return subs, profiles
@@ -245,11 +245,11 @@ func subIDs(subs []subDoc) []string {
 	return ids
 }
 
-// TestRealNRFOI14SubscriptionStored: what the NRF stores for the NWDAF's two status
+// TestRealNRFStatusSubscriptionStored: what the NRF stores for the NWDAF's two status
 // subscriptions (nrf.statusSubscriptions true), and that graceful shutdown removes them
 // and the NWDAF's profile. Also the "recreate" trigger that only notifications give:
 // an NFRegister repeating the same profile reaches the inventory as Changed.
-func TestRealNRFOI14SubscriptionStored(t *testing.T) {
+func TestRealNRFStatusSubscriptionStored(t *testing.T) {
 	n := useCleanRealNRF(t)
 	rt := startOnRealNRF(t, n, 10*time.Minute, true)
 	subscribed := time.Now()
@@ -352,9 +352,9 @@ func (l *changeLog) first(id string, kind nfctx.ChangeKind, after time.Time) (ti
 	return time.Time{}, ""
 }
 
-// TestRealNRFOI14ShortValidity: a subscription whose validityTime has passed is still
+// TestRealNRFStatusShortValidity: a subscription whose validityTime has passed is still
 // stored and still notified; with its callback gone, it still fails NFRegister.
-func TestRealNRFOI14ShortValidity(t *testing.T) {
+func TestRealNRFStatusShortValidity(t *testing.T) {
 	n := useCleanRealNRF(t)
 	var mu sync.Mutex
 	var received []string
@@ -480,7 +480,7 @@ configuration:
 	p.cmd = exec.CommandContext(context.Background(), bin, "-cfg", cfgPath)
 	p.cmd.Stdout, p.cmd.Stderr = p.out, p.out
 	p.cmd.Env = append(os.Environ(), "NF_ID=")
-	if dir := os.Getenv("NWDAF_OI14_EVIDENCE"); dir != "" {
+	if dir := os.Getenv("NWDAF_REALNRF_OUT_DIR"); dir != "" {
 		p.logPath = filepath.Join(dir, fmt.Sprintf("%s-%s.log", t.Name(), name))
 	}
 	if err := p.cmd.Start(); err != nil {
@@ -492,7 +492,9 @@ configuration:
 			if err := p.cmd.Process.Kill(); err != nil {
 				t.Logf("kill %s: %v", p.logPath, err)
 			}
-			<-p.exited
+			if err := <-p.exited; err != nil {
+				t.Logf("%s exited: %v", p.logPath, err)
+			}
 		}
 		p.saveLog(t)
 	})
@@ -533,14 +535,14 @@ func (p *nwdafProcess) stop(t *testing.T, sig syscall.Signal) error {
 
 var subscribeLine = regexp.MustCompile(`subscribed to NRF status|NFStatusSubscribe|NFStatusUnsubscribe|nnrf-nfm/v1/subscriptions`)
 
-// TestRealNRFOI14AbruptTermination: an NWDAF with status subscriptions is killed
+// TestRealNRFStatusAbruptTermination: an NWDAF with status subscriptions is killed
 // (SIGKILL). Its subscriptions stay at the NRF, also after the NRF expired the dead
 // NWDAF's own profile; while their callback is unreachable every AMF and SMF NFRegister
 // fails 500 NOTIFICATION_ERROR, although the NRF stores the profile. A restarted NWDAF in
 // the default mode creates and deletes nothing: on another address it does not help; on
 // the orphans' callback address it answers their notifications, so NFRegister succeeds.
 // Deleting the orphans with NFStatusUnsubscribe restores NFRegister in every case.
-func TestRealNRFOI14AbruptTermination(t *testing.T) {
+func TestRealNRFStatusAbruptTermination(t *testing.T) {
 	n := useCleanRealNRF(t)
 	bin := buildNWDAF(t)
 	const amf, smf = "a1000000-0000-4000-8000-0000000000f1", "51000000-0000-4000-8000-0000000000f1"

@@ -30,7 +30,7 @@ func withLoad(p map[string]any, load int, ts string) map[string]any {
 }
 
 func TestLoadObserverGetsProducerProfiles(t *testing.T) {
-	for _, mode := range []fakenrf.Mode{fakenrf.ThreeGPP, fakenrf.TossiCore} {
+	for _, mode := range []fakenrf.Mode{fakenrf.ThreeGPP, fakenrf.SDCore} {
 		t.Run(modeName[mode], func(t *testing.T) {
 			store := nrfload.New(time.Hour, nil, nil)
 			var seen []string

@@ -154,7 +154,7 @@ func startRuntime(t *testing.T, scheme string, pki *testPKI, routes func(*gin.Ro
 	cfg.Configuration.MetricsPort = 0
 	// By default every runtime registers with its own TossiCore-like fake NRF; tests that
 	// need a particular NRF override NrfUri through mutate.
-	cfg.Configuration.NrfUri = fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore}).URL()
+	cfg.Configuration.NrfUri = fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore}).URL()
 	for _, m := range mutate {
 		m(cfg.Configuration)
 	}

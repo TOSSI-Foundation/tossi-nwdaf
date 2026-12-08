@@ -24,7 +24,7 @@ import (
 // through the NWDAF's own SBI server; at shutdown the status subscriptions are deleted
 // before the NWDAF deregisters.
 func TestRuntimeFollowsProducers(t *testing.T) {
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore})
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore})
 	const amf = "a1000000-0000-4000-8000-000000000001"
 	nrf.Store(fakenrf.ProducerProfile(amf, "AMF", "namf-evts", "10.0.0.1", 29518))
 	rt := startRuntime(t, "http", nil, nil, useNRF(nrf), func(c *factory.Configuration) {
@@ -96,7 +96,7 @@ func TestRuntimeFollowsProducers(t *testing.T) {
 // retry interval, several reconciliations and shutdown it sends no NFStatusSubscribe and
 // no NFStatusUnsubscribe; at shutdown it only deregisters.
 func TestRuntimeDiscoveryOnlyByDefault(t *testing.T) {
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore})
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore})
 	const amf, amf2 = "a1000000-0000-4000-8000-000000000001", "a2000000-0000-4000-8000-000000000002"
 	nrf.Store(fakenrf.ProducerProfile(amf, "AMF", "namf-evts", "10.0.0.1", 29518))
 	const reconcile = 300 * time.Millisecond

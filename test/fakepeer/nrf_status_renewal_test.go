@@ -26,7 +26,7 @@ import (
 // RetryInterval, not after a whole reconcile interval; a subscription is replaced once its
 // validityTime is less than two reconcile intervals away, and the old one is then deleted.
 func TestSubscriptionRetryAndRenewal(t *testing.T) {
-	for _, mode := range []fakenrf.Mode{fakenrf.ThreeGPP, fakenrf.TossiCore} {
+	for _, mode := range []fakenrf.Mode{fakenrf.ThreeGPP, fakenrf.SDCore} {
 		t.Run(modeName[mode], func(t *testing.T) {
 			nrf := fakenrf.New(t, fakenrf.Options{Mode: mode})
 			nrf.FailNext(http.StatusServiceUnavailable) // the first request is the subscription
@@ -100,7 +100,7 @@ func TestSubscriptionRetryAndRenewal(t *testing.T) {
 			// NRF's deviations count once for the first subscription and once for the renewal
 			// (the failed 503 attempt has no 201 to deviate in).
 			want := map[string]int{}
-			if mode == fakenrf.TossiCore {
+			if mode == fakenrf.SDCore {
 				want = subscribeDeviations(2) // the first subscription and its renewal
 			}
 			if got := devs.get(); fmt.Sprint(got) != fmt.Sprint(want) {
@@ -117,7 +117,7 @@ func TestSubscriptionRetryAndRenewal(t *testing.T) {
 func TestReplacedSubscriptionDeletedUntilConfirmed(t *testing.T) {
 	for _, retryFails := range []bool{false, true} {
 		t.Run(fmt.Sprintf("retryFails=%t", retryFails), func(t *testing.T) {
-			nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore})
+			nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore})
 			clk := clock.NewManual(time.Unix(0, 0))
 			m := nfstatus.New(nfstatus.Options{
 				NRF:                  consumer.NewNRF(nrf.URL(), newClient(t, client.Options{})),

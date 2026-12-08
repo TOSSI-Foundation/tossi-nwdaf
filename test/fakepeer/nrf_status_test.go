@@ -41,7 +41,7 @@ const (
 )
 
 func TestDiscoverAndSubscribeInBothModes(t *testing.T) {
-	for _, mode := range []fakenrf.Mode{fakenrf.ThreeGPP, fakenrf.TossiCore} {
+	for _, mode := range []fakenrf.Mode{fakenrf.ThreeGPP, fakenrf.SDCore} {
 		nrf := fakenrf.New(t, fakenrf.Options{Mode: mode})
 		nrf.Store(fakenrf.ProducerProfile(amf1, "AMF", "namf-evts", "10.0.0.1", 29518))
 		nrf.Store(fakenrf.ProducerProfile(smf1, "SMF", "nsmf-pdusession", "10.0.0.2", 29502)) // no Event Exposure
@@ -75,7 +75,7 @@ func TestDiscoverAndSubscribeInBothModes(t *testing.T) {
 		if !strings.HasPrefix(sub.URI, nrf.URL()+"/nnrf-nfm/v1/subscriptions/") || !strings.HasSuffix(sub.URI, sub.ID) {
 			t.Errorf("mode %d: subscription URI %q, ID %q", mode, sub.URI, sub.ID)
 		}
-		if missing := len(sub.Deviations) > 0; missing != (mode == fakenrf.TossiCore) {
+		if missing := len(sub.Deviations) > 0; missing != (mode == fakenrf.SDCore) {
 			t.Errorf("mode %d: deviations %v", mode, sub.Deviations)
 		}
 		if err := c.UnsubscribeStatus(ctx(t), sub.URI); err != nil {
@@ -98,7 +98,7 @@ type harness struct {
 	stop context.CancelFunc
 }
 
-var modeName = map[fakenrf.Mode]string{fakenrf.ThreeGPP: "3GPP", fakenrf.TossiCore: "TossiCore"}
+var modeName = map[fakenrf.Mode]string{fakenrf.ThreeGPP: "3GPP", fakenrf.SDCore: "SDCore"}
 
 // subscribeDeviations is what n NFStatusSubscribe responses of the TossiCore NRF count:
 // each is a 201 without Location and with a bare subscription ID.
@@ -217,7 +217,7 @@ func roots(inv *nfctx.Inventory, nfType string) map[string]string {
 // TestInventoryConvergence: every producer change the inventory follows. Notifications
 // converge at once; a producer that expires silently is GONE after two reconciliations.
 func TestInventoryConvergence(t *testing.T) {
-	for _, mode := range []fakenrf.Mode{fakenrf.ThreeGPP, fakenrf.TossiCore} {
+	for _, mode := range []fakenrf.Mode{fakenrf.ThreeGPP, fakenrf.SDCore} {
 		t.Run(modeName[mode], func(t *testing.T) {
 			h := startManager(t, mode)
 			if got := roots(h.inv, "AMF")[amf1]; got != "http://10.0.0.1:29518" {
@@ -293,7 +293,7 @@ func TestDeviationsCountedPerMessage(t *testing.T) {
 	}{
 		{fakenrf.ThreeGPP, modeName[fakenrf.ThreeGPP], map[string]int{}, map[string]int{}},
 		{
-			fakenrf.TossiCore, modeName[fakenrf.TossiCore],
+			fakenrf.SDCore, modeName[fakenrf.SDCore],
 			// Two NFStatusSubscribe responses (AMF, SMF): 201 without Location, bare ID.
 			subscribeDeviations(2), // AMF and SMF
 			// Plus one NF_REGISTERED without a profile.
@@ -325,7 +325,7 @@ func TestDeviationsCountedPerMessage(t *testing.T) {
 // whole apiRoot, here with a host other than its fqdn) is counted once, when discovery first
 // finds it; an unchanged discovery result adds nothing.
 func TestAPIPrefixDeviationsCounted(t *testing.T) {
-	h := startManagerWith(t, fakenrf.TossiCore, false)
+	h := startManagerWith(t, fakenrf.SDCore, false)
 	p := fakenrf.ProducerProfile(amf2, "AMF", "namf-evts", "10.0.0.3", 29518)
 	svc := p["nfServices"].([]any)[0].(map[string]any)
 	svc["scheme"], svc["fqdn"], svc["apiPrefix"] = "https", "amf", "https://amf-1:29518/"

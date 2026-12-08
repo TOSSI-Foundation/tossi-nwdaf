@@ -136,7 +136,7 @@ func TestRuntimeSliceLoad(t *testing.T) {
 	var d gen.AnalyticsData
 	deadline := time.Now().Add(20 * time.Second)
 	for {
-		status, body := do(t, http.MethodGet, base+"/nnwdaf-analyticsinfo/v1/analytics?event-id=LOAD_LEVEL_INFORMATION", "")
+		status, body := do(t, http.MethodGet, base+"/nnwdaf-analyticsinfo/v1/analytics?event-id=LOAD_LEVEL_INFORMATION&event-filter=%7B%22anySlice%22%3Atrue%7D", "")
 		if status == http.StatusOK && json.Unmarshal([]byte(body), &d) == nil && d.SliceLoadLevelInfos != nil {
 			break
 		}

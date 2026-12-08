@@ -8,7 +8,7 @@
 package integration
 
 // NF status following against the real TossiCore NRF, not a fake: the image
-// docker.io/adityagairola23/nrf:3.1.3-fe7e619-tossi run on loopback with its own throw-away MongoDB
+// ghcr.io/omec-project/5gc-nrf:rel-3.1.2 run on loopback with its own throw-away MongoDB
 // (scripts/realnrf.sh, `make realnrf-test`). NWDAF_REAL_NRF is the NRF's apiRoot and
 // NWDAF_REAL_NRF_MONGO its MongoDB, read only to check what the NRF stored. Every test
 // leaves the NRF as it found it: no producer profile and no subscription remain.

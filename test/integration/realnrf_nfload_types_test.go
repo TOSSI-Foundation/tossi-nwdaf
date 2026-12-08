@@ -59,7 +59,8 @@ func TestRealNRFNFLoadAllTypes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	query := "http://" + rt.SBIAddr().String() + "/nnwdaf-analyticsinfo/v1/analytics?event-id=NF_LOAD&event-filter=" + url.QueryEscape(string(b))
+	query := "http://" + rt.SBIAddr().String() + "/nnwdaf-analyticsinfo/v1/analytics?event-id=NF_LOAD&tgt-ue=" + url.QueryEscape(`{"anyUe":true}`) +
+		"&event-filter=" + url.QueryEscape(string(b))
 	got := map[string]gen.NfLoadLevelInformation{}
 	waitLong(t, "NF_LOAD for every load-only type", 30*time.Second, func() bool {
 		status, body := do(t, http.MethodGet, query, "")

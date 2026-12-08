@@ -66,7 +66,8 @@ func TestRuntimeNsiLoad(t *testing.T) {
 		t.Errorf("NSI %+v (numOfPduSess %+v), want level 25 of 3 sessions in 12, mean 3, variance 0", info, info.NumOfPduSess)
 	}
 	var sl gen.AnalyticsData
-	if status, body := do(t, http.MethodGet, base+"event-id=LOAD_LEVEL_INFORMATION", ""); status != http.StatusOK ||
+	slices := base + "event-id=LOAD_LEVEL_INFORMATION&event-filter=%7B%22anySlice%22%3Atrue%7D"
+	if status, body := do(t, http.MethodGet, slices, ""); status != http.StatusOK ||
 		json.Unmarshal([]byte(body), &sl) != nil || (*sl.SliceLoadLevelInfos)[0].LoadLevelInformation != info.LoadLevelInformation {
 		t.Errorf("LOAD_LEVEL_INFORMATION %d %s, want the NSI level %d", status, body, info.LoadLevelInformation)
 	}

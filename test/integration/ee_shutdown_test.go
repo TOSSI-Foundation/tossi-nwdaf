@@ -99,7 +99,7 @@ func TestShutdownOrderEventExposure(t *testing.T) {
 				}
 			}))
 
-			nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore})
+			nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore})
 			target, err := url.Parse(nrf.URL())
 			if err != nil {
 				t.Fatal(err)

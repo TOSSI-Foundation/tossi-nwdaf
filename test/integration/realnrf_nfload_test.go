@@ -119,7 +119,7 @@ func TestRealNRFNFLoadAnalytics(t *testing.T) {
 		}
 	}
 
-	query := base + "/nnwdaf-analyticsinfo/v1/analytics?event-id=NF_LOAD&event-filter=" +
+	query := base + "/nnwdaf-analyticsinfo/v1/analytics?event-id=NF_LOAD&tgt-ue=" + url.QueryEscape(`{"anyUe":true}`) + "&event-filter=" +
 		url.QueryEscape(`{"nfInstanceIds":["`+amf+`"]}`)
 	var entry gen.NfLoadLevelInformation
 	waitLong(t, "NF_LOAD analytics with the reported load", 20*time.Second, func() bool {
@@ -139,7 +139,7 @@ func TestRealNRFNFLoadAnalytics(t *testing.T) {
 		t.Errorf("CPU/memory usage without assigned resources: %+v", entry)
 	}
 
-	sub := fmt.Sprintf(`{"eventSubscriptions": [{"event": "NF_LOAD", "nfInstanceIds": ["%s"], "nfLoadLvlThds": [{"nfLoadLevel": 60}]}],`+
+	sub := fmt.Sprintf(`{"eventSubscriptions": [{"event": "NF_LOAD", "tgtUe": {"anyUe": true}, "nfInstanceIds": ["%s"], "nfLoadLvlThds": [{"nfLoadLevel": 60}]}],`+
 		` "notificationURI": "%s/notify", "notifCorrId": "realnrf-1"}`, amf, consumer.URL)
 	status, body := do(t, http.MethodPost, base+"/nnwdaf-eventssubscription/v1/subscriptions", sub)
 	if status != http.StatusCreated {

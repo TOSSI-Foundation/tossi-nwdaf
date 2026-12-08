@@ -47,7 +47,7 @@ func TestBinaryStopsOnSIGTERM(t *testing.T) {
 	}
 
 	// The fake takes as long as the TossiCore NRF to deregister (1 s before deleting).
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore, DeregisterDelay: fakenrf.TossiCoreDeregisterDelay})
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore, DeregisterDelay: fakenrf.SDCoreDeregisterDelay})
 	sbiPort, metricsPort := freePort(t), freePort(t)
 	cfgPath := filepath.Join(dir, "nwdafcfg.yaml")
 	cfg := fmt.Sprintf(`
@@ -111,8 +111,8 @@ configuration:
 		t.Errorf("profile %s still in the NRF after the binary exited", id)
 	}
 	for _, want := range []string{
-		"SBI server listening", "Registered with the NRF", "TossiCore NWDAF stopping",
-		"Deregistered from the NRF", "TossiCore NWDAF stopped",
+		"SBI server listening", "registered with the NRF", "terminating NWDAF",
+		"deregistered from the NRF", "NWDAF terminated",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("log lacks %q:\n%s", want, out.String())

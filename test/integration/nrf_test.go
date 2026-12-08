@@ -50,7 +50,7 @@ func useNRF(nrf *fakenrf.NRF) func(*factory.Configuration) {
 }
 
 func TestRuntimeStartsWithUnavailableNRF(t *testing.T) {
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore})
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore})
 	nrf.SetDown(true)
 	rt := startRuntime(t, "http", nil, nil, useNRF(nrf))
 
@@ -95,7 +95,7 @@ func registeredID(t *testing.T, nrf *fakenrf.NRF) string {
 }
 
 func TestRuntimeRegistersOverTLSWithConfiguredCA(t *testing.T) {
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore, TLS: true})
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore, TLS: true})
 	caFile := nrf.CAFile(t)
 	rt := startRuntime(t, "http", nil, nil, useNRF(nrf), func(c *factory.Configuration) { c.SbiClient.CaFile = caFile })
 	waitReady(t, rt)
@@ -108,7 +108,7 @@ func TestRuntimeRegistersOverTLSWithConfiguredCA(t *testing.T) {
 // deregister (it waits 1 s before deleting): readiness is already 503 while the DELETE is
 // in flight, the shutdown waits for the NRF's answer, and the profile is gone afterwards.
 func TestShutdownDeregisters(t *testing.T) {
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore, DeregisterDelay: fakenrf.TossiCoreDeregisterDelay})
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore, DeregisterDelay: fakenrf.SDCoreDeregisterDelay})
 	rt := startRuntime(t, "http", nil, nil, useNRF(nrf))
 	waitReady(t, rt)
 
@@ -125,7 +125,7 @@ func TestShutdownDeregisters(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if took := time.Since(begin); took < fakenrf.TossiCoreDeregisterDelay {
+	if took := time.Since(begin); took < fakenrf.SDCoreDeregisterDelay {
 		t.Errorf("Shutdown returned after %s, before the NRF answered the DELETE", took)
 	}
 	if nrf.Count(http.MethodDelete) != 1 {
@@ -143,7 +143,7 @@ func TestShutdownDeregisters(t *testing.T) {
 // TestShutdownWithNRFDown: the NRF is unreachable when the NWDAF stops; deregistration
 // fails, is reported, and does not hold up the rest of the shutdown.
 func TestShutdownWithNRFDown(t *testing.T) {
-	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.TossiCore})
+	nrf := fakenrf.New(t, fakenrf.Options{Mode: fakenrf.SDCore})
 	rt := startRuntime(t, "http", nil, pingRoute, useNRF(nrf))
 	waitReady(t, rt)
 	nrf.SetDown(true)
