@@ -4,11 +4,10 @@
 //
 
 // Package logger provides the NWDAF's zap loggers, one per category, with the same
-// encoder settings as the TossiCore network functions (e.g. tossi-amf/logger).
+// encoder settings as the TossiCore network functions (e.g. omec-project/amf/logger).
 package logger
 
 import (
-	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 )
@@ -34,7 +33,29 @@ var (
 
 func init() {
 	atomicLevel = zap.NewAtomicLevelAt(zap.InfoLevel)
-	log = tossilog.NewTossiLogger(atomicLevel)
+	config := zap.Config{
+		Level:            atomicLevel,
+		Development:      false,
+		Encoding:         "console",
+		EncoderConfig:    zap.NewProductionEncoderConfig(),
+		OutputPaths:      []string{"stdout"},
+		ErrorOutputPaths: []string{"stderr"},
+	}
+
+	config.EncoderConfig.TimeKey = "timestamp"
+	config.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder
+	config.EncoderConfig.LevelKey = "level"
+	config.EncoderConfig.EncodeLevel = zapcore.CapitalLevelEncoder
+	config.EncoderConfig.CallerKey = "caller"
+	config.EncoderConfig.EncodeCaller = zapcore.ShortCallerEncoder
+	config.EncoderConfig.MessageKey = "message"
+	config.EncoderConfig.StacktraceKey = ""
+
+	var err error
+	log, err = config.Build()
+	if err != nil {
+		panic(err)
+	}
 
 	category := func(name string) *zap.SugaredLogger {
 		return log.Sugar().With("component", "NWDAF", "category", name)
@@ -56,6 +77,6 @@ func init() {
 
 // SetLogLevel sets the level of every NWDAF logger (panic|fatal|error|warn|info|debug).
 func SetLogLevel(level zapcore.Level) {
-	CfgLog.Infow("Log level set", "level", level)
+	CfgLog.Infoln("set log level:", level)
 	atomicLevel.SetLevel(level)
 }

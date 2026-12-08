@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Sample NWDAF configuration for local development (plain http, no TLS files needed).
-# Every key and default is described in factory/config.go. The Helm chart
-# has its own copy, with scheme https and the chart certificates (deploy/helm).
+# Every key and default is described in factory/config.go. A Helm deployment
+# has its own copy, with scheme https and the chart certificates.
 info:
   version: 1.0.0
   description: NWDAF initial local configuration
@@ -22,6 +22,12 @@ configuration:
   sbiClient:
     timeout: 10s
     h2c: true
+    # Mutual TLS with the MTLF (optional; unset by default): the client certificate is presented
+    # only on https connections to analytics.prediction.mtlf.apiRoot (which must then be https)
+    # and to clientCertHosts (host:port), never to another peer.
+    # certFile: /etc/nwdaf/sbi-client/tls.crt
+    # keyFile: /etc/nwdaf/sbi-client/tls.key
+    # clientCertHosts: [nwdaf-mtlf.aether-5gc.svc.cluster.local:8443]
   serviceNameList:
     - nnwdaf-eventssubscription
     - nnwdaf-analyticsinfo
@@ -62,7 +68,7 @@ configuration:
       events:
         - {type: REGISTRATION_STATE_REPORT, immediateFlag: true}
         - {type: CONNECTIVITY_STATE_REPORT, immediateFlag: true}
-        # Number of UEs registered on a slice (stage 4, counts only): needs an AMF with
+        # Number of UEs registered on a slice (counts only): needs an AMF with
         # UES_IN_AREA_REPORT for an S-NSSAI area; one entry per slice. Off in this sample.
         # - {type: UES_IN_AREA_REPORT, immediateFlag: true, snssai: {sst: 1, sd: "010203"}}
       anyUe: true
@@ -71,7 +77,7 @@ configuration:
       requestedExpiry: 24h
     smf:
       enabled: true
-      # UE_IP_CH and UPF_INFO can be added; no approved aggregate uses them (D-ALL-7 P1).
+      # UE_IP_CH and UPF_INFO can be added; no aggregate uses them (privacy: aggregates only).
       events: [PDU_SES_EST, PDU_SES_REL]
       anyUe: true
       immediateReport: false
@@ -117,6 +123,14 @@ configuration:
       slices: []
       requestedExpiry: 1h
       sampleInterval: 10s
+    # Historical aggregates for the ML analytics (collection agg_series): one point per NF
+    # instance, slice, UPF and event type every interval, aggregates only, removed after the
+    # retention by a TTL index. Needs mongodb.enabled for anything beyond tests.
+    history:
+      enabled: false
+      interval: 1m
+      retention: 840h            # 35 days
+      delay: 10s
   readiness:
     requireNrfRegistration: true
     nrfLossTolerance: 3

@@ -16,10 +16,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TOSSI-Foundation/tossi-nwdaf/datacollection/adapter/corekpi"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/eekind"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
-	utilLogger "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/store"
 	"github.com/google/uuid"
+	utilLogger "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"go.uber.org/zap/zapcore"
 )
 
@@ -160,6 +162,33 @@ func parseCause(err error) error {
 	return err
 }
 
+// validateClientCert: the client certificate is for mutual TLS with the MTLF only, so it needs the
+// MTLF's https apiRoot (its authority receives the certificate); clientCertHosts are host:port
+// authorities and need the certificate.
+func validateClientCert(c *Configuration) []error {
+	var errs []error
+	hasCert := c.SbiClient.CertFile != "" || c.SbiClient.KeyFile != ""
+	if hasCert {
+		root := ""
+		if a := c.Analytics; a != nil && a.Prediction != nil && a.Prediction.Mtlf != nil {
+			root = a.Prediction.Mtlf.ApiRoot
+		}
+		if u, err := url.Parse(root); root == "" || err != nil || u.Scheme != "https" || u.Hostname() == "" {
+			errs = append(errs, fmt.Errorf("sbiClient.certFile is presented only to the MTLF: analytics.prediction.mtlf.apiRoot must be an https URI (got %q)", root))
+		}
+	}
+	if len(c.SbiClient.ClientCertHosts) > 0 && !hasCert {
+		errs = append(errs, fmt.Errorf("sbiClient.clientCertHosts needs sbiClient.certFile and sbiClient.keyFile"))
+	}
+	for _, h := range c.SbiClient.ClientCertHosts {
+		host, port, err := net.SplitHostPort(h)
+		if err != nil || host == "" || port == "" {
+			errs = append(errs, fmt.Errorf("sbiClient.clientCertHosts %q must be host:port", h))
+		}
+	}
+	return errs
+}
+
 func validateSbi(c *Configuration) []error {
 	var errs []error
 	switch c.Sbi.Scheme {
@@ -183,6 +212,17 @@ func validateSbi(c *Configuration) []error {
 	if c.SbiClient.Timeout < 0 {
 		errs = append(errs, fmt.Errorf("sbiClient.timeout must be positive"))
 	}
+	if (c.SbiClient.CertFile == "") != (c.SbiClient.KeyFile == "") {
+		errs = append(errs, fmt.Errorf("sbiClient.certFile and sbiClient.keyFile go together"))
+	}
+	for name, f := range map[string]string{"sbiClient.certFile": c.SbiClient.CertFile, "sbiClient.keyFile": c.SbiClient.KeyFile} {
+		if f != "" {
+			if _, err := os.Stat(f); err != nil {
+				errs = append(errs, fmt.Errorf("%s: %v", name, err))
+			}
+		}
+	}
+	errs = append(errs, validateClientCert(c)...)
 	if c.SbiClient.CaFile != "" {
 		if _, err := os.Stat(c.SbiClient.CaFile); err != nil {
 			errs = append(errs, fmt.Errorf("sbiClient.caFile: %v", err))
@@ -267,7 +307,7 @@ func validateMongodb(c *Configuration) []error {
 			m.ServerSelectionTimeout, m.OperationTimeout)
 	}
 	if m.NotificationWriteConcern != "" {
-		add("mongodb.notificationWriteConcern is no longer supported: raw notifications are not stored (D-ALL-7 P1); remove it")
+		add("mongodb.notificationWriteConcern is no longer supported: raw notifications are not stored (privacy: aggregates only); remove it")
 	}
 	if c.Readiness.MongoLossTolerance < minMongoLossTolerance {
 		add("readiness.mongoLossTolerance %s must be at least %s", c.Readiness.MongoLossTolerance, minMongoLossTolerance)
@@ -322,7 +362,7 @@ func validateDataCollection(d *DataCollection) []error {
 		add("dataCollection.startDelay must not be negative")
 	}
 	if d.NotificationRetention != 0 {
-		add("dataCollection.notificationRetention is no longer supported: raw notifications are not stored (D-ALL-7 P1); remove it")
+		add("dataCollection.notificationRetention is no longer supported: raw notifications are not stored (privacy: aggregates only); remove it")
 	}
 	if d.Retry.Initial < 0 || d.Retry.Max < 0 || d.Retry.UnsupportedRetry < 0 {
 		add("dataCollection.retry durations must be positive")
@@ -338,10 +378,21 @@ func validateDataCollection(d *DataCollection) []error {
 			add("dataCollection.amf.events[%d].type %q is not a TS 29.518 AmfEventType", i, e.Type)
 		}
 		switch {
-		case gen.AmfEventType(e.Type) == gen.UESINAREAREPORT && e.Snssai == nil:
-			add("dataCollection.amf.events[%d]: UES_IN_AREA_REPORT needs snssai (the slice whose UEs are counted)", i)
-		case gen.AmfEventType(e.Type) != gen.UESINAREAREPORT && e.Snssai != nil:
-			add("dataCollection.amf.events[%d]: snssai is only for UES_IN_AREA_REPORT", i)
+		case gen.AmfEventType(e.Type) == gen.UESINAREAREPORT && (e.Snssai == nil) == (e.Tai == nil):
+			add("dataCollection.amf.events[%d]: UES_IN_AREA_REPORT needs one of snssai (the slice whose UEs are counted) "+
+				"and tai (the tracking area)", i)
+		case gen.AmfEventType(e.Type) != gen.UESINAREAREPORT && (e.Snssai != nil || e.Tai != nil):
+			add("dataCollection.amf.events[%d]: snssai and tai are only for UES_IN_AREA_REPORT", i)
+		case gen.AmfEventType(e.Type) != gen.LOCATIONREPORT && len(e.LocationFilters) > 0:
+			add("dataCollection.amf.events[%d]: locationFilters are only for LOCATION_REPORT", i)
+		case gen.AmfEventType(e.Type) == gen.LOCATIONREPORT && (len(e.LocationFilters) != 1 || e.LocationFilters[0] != "CELL_ID"):
+			add("dataCollection.amf.events[%d]: LOCATION_REPORT needs locationFilters [CELL_ID] (cell changes, and nothing more)", i)
+		case gen.AmfEventType(e.Type) == gen.LOCATIONREPORT && (!BoolValue(d.Amf.AnyUe) || e.ImmediateFlag):
+			add("dataCollection.amf.events[%d]: LOCATION_REPORT is collected for any UE and without immediate reports", i)
+		case e.Tai != nil && (!mccPattern.MatchString(e.Tai.Mcc) || !mncPattern.MatchString(e.Tai.Mnc) || !tacPattern.MatchString(e.Tai.Tac)):
+			add("dataCollection.amf.events[%d].tai %+v: mcc is 3 digits, mnc 2 or 3, tac 4 or 6 hexadecimal digits", i, *e.Tai)
+		case e.Tai != nil && !BoolValue(d.Amf.AnyUe):
+			add("dataCollection.amf.events[%d]: UES_IN_AREA_REPORT is reported for any UE; set dataCollection.amf.anyUe", i)
 		case e.Snssai != nil && (e.Snssai.Sst < 0 || e.Snssai.Sst > 255):
 			add("dataCollection.amf.events[%d].snssai.sst %d is not between 0 and 255", i, e.Snssai.Sst)
 		case e.Snssai != nil && e.Snssai.Sd != "" && !sdPattern.MatchString(e.Snssai.Sd):
@@ -377,6 +428,13 @@ func validateDataCollection(d *DataCollection) []error {
 		errs = append(errs, validateURL(fmt.Sprintf("dataCollection.staticProducers[%d].apiRoot", i), p.ApiRoot, "http", "https")...)
 	}
 	errs = append(errs, validateResourceMetrics(d.ResourceMetrics)...)
+	errs = append(errs, validateCoreKpi(d.CoreKpi)...)
+	if r := d.RanPm; r != nil && BoolValue(r.Enabled) {
+		errs = append(errs, validateURL("dataCollection.ranPm.url", r.Url, "http")...)
+		if r.Interval != 0 && (r.Interval < 5*time.Second || r.Interval > time.Minute) {
+			errs = append(errs, fmt.Errorf("dataCollection.ranPm.interval %s must be from 5s to 1m", r.Interval))
+		}
+	}
 	if d.NrfLoad.Retention < time.Minute {
 		add("dataCollection.nrfLoad.retention %s must be at least 1m", d.NrfLoad.Retention)
 	}
@@ -387,20 +445,73 @@ func validateDataCollection(d *DataCollection) []error {
 const (
 	EngineNFLoad    = "NF_LOAD"
 	EngineSliceLoad = "SLICE_LOAD_LEVEL"
-	// EngineNsiLoad is NSI_LOAD_LEVEL (Phase 3.1, D-31-1): from the same slice samples as
+	// EngineNsiLoad is NSI_LOAD_LEVEL: from the same slice samples as
 	// SLICE_LOAD_LEVEL.
 	EngineNsiLoad = "NSI_LOAD_LEVEL"
+	// EngineAbnormal is ABNORMAL_BEHAVIOUR, PING_PONG_ACROSS_CELLS for any UE in a tracking
+	// area, aggregate only (when configured, the AbnormalBehaviour feature is supported and
+	// registered in the NRF).
+	EngineAbnormal = "ABNORMAL_BEHAVIOUR"
+	// EngineNetworkPerformance is NETWORK_PERFORMANCE, the NUM_OF_UE type only (per tracking
+	// area, from the AMF UES_IN_AREA_REPORT tai events).
+	EngineNetworkPerformance = "NETWORK_PERFORMANCE"
 )
 
 func validateAnalytics(c *Configuration) []error {
 	var errs []error
 	add := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
 	a := c.Analytics
+	if p := a.Prediction; p != nil && BoolValue(p.Enabled) {
+		switch {
+		case a.History == nil || !BoolValue(a.History.Enabled):
+			add("analytics.prediction needs analytics.history.enabled: predictions are made from the history")
+		case p.MaxHorizon < time.Minute || p.MaxHorizon > 7*24*time.Hour:
+			add("analytics.prediction.maxHorizon %s must be from 1m to 168h", p.MaxHorizon)
+		case p.Lookback < time.Hour || p.Lookback > a.History.Retention:
+			add("analytics.prediction.lookback %s must be from 1h to the history retention %s", p.Lookback, a.History.Retention)
+		case p.DisableBelow != nil && (*p.DisableBelow < 0 || *p.DisableBelow > 100):
+			add("analytics.prediction.disableBelow %d must be 0 (no coverage floor) to 100", *p.DisableBelow)
+		case p.Mtlf != nil && !strings.HasPrefix(p.Mtlf.ApiRoot, "http://") && !strings.HasPrefix(p.Mtlf.ApiRoot, "https://"):
+			add("analytics.prediction.mtlf.apiRoot %q must be an http or https URI", p.Mtlf.ApiRoot)
+		}
+	}
+	if an := a.Anomaly; an != nil && BoolValue(an.Enabled) && (a.History == nil || !BoolValue(a.History.Enabled)) {
+		add("analytics.anomaly needs analytics.history.enabled: it scores the history points")
+	}
+	errs = append(errs, validateAnomaly(a.Anomaly)...)
+	if np := a.NetworkPerformance; np != nil {
+		cell := store.SubjectPattern(store.SubjectCell)
+		for i, n := range np.RanNodes {
+			at := fmt.Sprintf("analytics.networkPerformance.ranNodes[%d]", i)
+			if n.Name == "" || len(n.Cells) == 0 {
+				add("%s: name and at least one cell are required", at)
+			}
+			for _, c := range append(append([]string(nil), n.Cells...), n.Cucp) {
+				if c != "" && !cell.MatchString(c) {
+					add("%s: %q is not a ran_cell subject (pci-N, du-N or cucp)", at, c)
+				}
+			}
+			if !mccPattern.MatchString(n.Tai.Mcc) || !mncPattern.MatchString(n.Tai.Mnc) || !tacPattern.MatchString(n.Tai.Tac) {
+				add("%s.tai is not a TAI", at)
+			}
+		}
+	}
+	if h := a.History; h != nil {
+		switch {
+		case h.Interval < 10*time.Second || h.Interval > time.Hour || time.Hour%h.Interval != 0 || h.Interval%time.Second != 0:
+			add("analytics.history.interval %s must be whole seconds from 10s to 1h and divide one hour", h.Interval)
+		case h.Retention < time.Hour || h.Retention > 2147483647*time.Second:
+			add("analytics.history.retention %s must be at least 1h (and within the MongoDB TTL limit)", h.Retention)
+		case h.Delay < 0 || h.Delay >= h.Interval:
+			add("analytics.history.delay %s must be shorter than the interval %s", h.Delay, h.Interval)
+		}
+	}
 	seen := map[string]bool{}
 	for i, e := range a.Engines {
 		switch {
-		case e != EngineNFLoad && e != EngineSliceLoad && e != EngineNsiLoad:
-			add("analytics.engines[%d] %q is not an analytics this NWDAF provides (%s, %s, %s)", i, e, EngineNFLoad, EngineSliceLoad, EngineNsiLoad)
+		case e != EngineNFLoad && e != EngineSliceLoad && e != EngineNsiLoad && e != EngineNetworkPerformance && e != EngineAbnormal:
+			add("analytics.engines[%d] %q is not an analytics this NWDAF provides (%s, %s, %s, %s, %s)", i, e,
+				EngineNFLoad, EngineSliceLoad, EngineNsiLoad, EngineNetworkPerformance, EngineAbnormal)
 		case seen[e]:
 			add("analytics.engines[%d] %q is listed twice", i, e)
 		}
@@ -472,6 +583,49 @@ func validateAnalytics(c *Configuration) []error {
 		}
 		sliceKeys[k] = true
 	}
+	if seen[EngineNetworkPerformance] && (c.DataCollection == nil || c.DataCollection.Amf == nil || !slices.ContainsFunc(c.DataCollection.Amf.Events, func(e AmfEvent) bool { return e.Tai != nil })) {
+		add("analytics.engines has %s, which needs a dataCollection.amf.events UES_IN_AREA_REPORT entry with tai", EngineNetworkPerformance)
+	}
+	if seen[EngineAbnormal] && (c.DataCollection == nil || c.DataCollection.Amf == nil ||
+		!slices.ContainsFunc(c.DataCollection.Amf.Events, func(e AmfEvent) bool { return gen.AmfEventType(e.Type) == gen.LOCATIONREPORT })) {
+		add("analytics.engines has %s, which needs a dataCollection.amf.events LOCATION_REPORT entry with locationFilters [CELL_ID]", EngineAbnormal)
+	}
+	if ab := a.Abnormal; ab != nil {
+		if ab.Window != 0 && (ab.Window < 5*time.Minute || ab.Window > time.Hour) {
+			add("analytics.abnormal.window %s must be between 5m and 1h (the lifetime of a pseudonym)", ab.Window)
+		}
+		if ab.PingPongReturns != 0 && ab.PingPongReturns < 2 {
+			add("analytics.abnormal.pingPongReturns %d must be at least 2", ab.PingPongReturns)
+		}
+		if tf := ab.TooFrequent; tf != nil && BoolValue(tf.Enabled) {
+			window := ab.Window
+			if window == 0 {
+				window = 15 * time.Minute
+			}
+			if tf.Grace < 0 || tf.Grace >= window {
+				add("analytics.abnormal.tooFrequent.grace %s must be below the window %s", tf.Grace, window)
+			}
+			if tf.Tolerance < 0 || tf.Tolerance >= 1 {
+				add("analytics.abnormal.tooFrequent.tolerance %v must be in [0, 1)", tf.Tolerance)
+			}
+			if !seen[EngineAbnormal] {
+				add("analytics.abnormal.tooFrequent needs %s in analytics.engines", EngineAbnormal)
+			}
+			if d := c.DataCollection; d == nil || d.Smf == nil || !BoolValue(d.Smf.Enabled) ||
+				(len(d.Smf.Events) > 0 && !slices.Contains(d.Smf.Events, "PDU_SES_EST")) {
+				add("analytics.abnormal.tooFrequent needs dataCollection.smf enabled with PDU_SES_EST")
+			} else if !BoolValue(d.Smf.AnyUe) {
+				// The reconciliation compares the events received with every PDU_SES_EST the SMF
+				// generates: the subscription must cover every UE.
+				add("analytics.abnormal.tooFrequent needs dataCollection.smf.anyUe true")
+			} else if d.Smf.ImmediateReport {
+				// The immediate report of a (re)subscription describes sessions that already
+				// exist, with the time of the report: counted as establishments they would make
+				// a UE with two sessions on one DNN look "too frequent".
+				add("analytics.abnormal.tooFrequent needs dataCollection.smf.immediateReport false")
+			}
+		}
+	}
 	for _, e := range []string{EngineSliceLoad, EngineNsiLoad} {
 		if seen[e] && len(a.SliceLoad.Slices) == 0 {
 			add("analytics.engines has %s, which needs at least one analytics.sliceLoad.slices entry", e)
@@ -483,8 +637,11 @@ func validateAnalytics(c *Configuration) []error {
 	return errs
 }
 
-// sdPattern is TS 29.571 Snssai.sd.
-var sdPattern = regexp.MustCompile(`^[A-Fa-f0-9]{6}$`)
+// sdPattern is TS 29.571 Snssai.sd; mcc, mnc and tac the Tai parts.
+var (
+	sdPattern  = regexp.MustCompile(`^[A-Fa-f0-9]{6}$`)
+	tacPattern = regexp.MustCompile(`^([A-Fa-f0-9]{4}|[A-Fa-f0-9]{6})$`)
+)
 
 // minRMInterval keeps the poll well above metrics-server's own resolution (about 15 s) and
 // the load on the API server negligible.
@@ -628,4 +785,76 @@ func redactURL(raw string) string {
 		return "<unparsable URL>"
 	}
 	return u.Redacted()
+}
+
+// validateCoreKpi checks dataCollection.coreKpi; the targets are checked with the collector's
+// own rules (name pattern, known NF type, http or https URL).
+func validateCoreKpi(k *CoreKpi) []error {
+	if k == nil || !BoolValue(k.Enabled) {
+		return nil
+	}
+	var errs []error
+	const key = "dataCollection.coreKpi"
+	if k.Interval < 5*time.Second {
+		errs = append(errs, fmt.Errorf("%s.interval %s must be at least 5s", key, k.Interval))
+	}
+	if k.Interval > time.Minute {
+		errs = append(errs, fmt.Errorf("%s.interval %s must be at most 1m (one-minute aggregates)", key, k.Interval))
+	}
+	if k.Timeout <= 0 || k.Timeout >= k.Interval {
+		errs = append(errs, fmt.Errorf("%s.timeout %s must be positive and shorter than interval (%s)", key, k.Timeout, k.Interval))
+	}
+	if len(k.Targets) == 0 {
+		errs = append(errs, fmt.Errorf("%s.targets is empty", key))
+	}
+	seen := map[string]bool{}
+	for i, t := range k.Targets {
+		if err := corekpi.ValidateTarget(corekpi.Target{Name: t.Name, NFType: t.NfType, URL: t.Url}); err != nil {
+			errs = append(errs, fmt.Errorf("%s.targets[%d]: %w", key, i, err))
+		}
+		if seen[t.Name] {
+			errs = append(errs, fmt.Errorf("%s.targets[%d]: name %q twice", key, i, t.Name))
+		}
+		seen[t.Name] = true
+	}
+	return errs
+}
+
+// validateAnomaly checks analytics.anomaly.
+func validateAnomaly(a *Anomaly) []error {
+	if a == nil || !BoolValue(a.Enabled) {
+		return nil
+	}
+	var errs []error
+	const key = "analytics.anomaly"
+	known := map[string]bool{}
+	for _, s := range store.HistorySeries() {
+		known[s] = true
+	}
+	for _, s := range a.Series {
+		if !known[s] {
+			errs = append(errs, fmt.Errorf("%s.series: unknown history series %q", key, s))
+		}
+	}
+	if a.Window != 0 && (a.Window < 10*time.Minute || a.Window > 7*24*time.Hour) {
+		errs = append(errs, fmt.Errorf("%s.window %s must be between 10m and 168h", key, a.Window))
+	}
+	if a.MinPoints < 0 || a.Threshold < 0 || a.MinScale < 0 || a.RelScale < 0 {
+		errs = append(errs, fmt.Errorf("%s: minPoints, threshold, minScale and relScale must not be negative", key))
+	}
+	switch a.Mode {
+	case "", "window", "seasonal":
+	default:
+		errs = append(errs, fmt.Errorf("%s.mode %q must be window or seasonal", key, a.Mode))
+	}
+	if a.SeasonDays < 0 || a.SeasonDays > 14 {
+		errs = append(errs, fmt.Errorf("%s.seasonDays %d must be between 1 and 14", key, a.SeasonDays))
+	}
+	if a.MinSeasons < 0 || (a.MinSeasons > 0 && a.SeasonDays > 0 && a.MinSeasons > a.SeasonDays) {
+		errs = append(errs, fmt.Errorf("%s.minSeasons %d must be between 1 and seasonDays", key, a.MinSeasons))
+	}
+	if a.PhaseTolerance != nil && (*a.PhaseTolerance < 0 || *a.PhaseTolerance > 5) {
+		errs = append(errs, fmt.Errorf("%s.phaseTolerance %d must be between 0 and 5", key, *a.PhaseTolerance))
+	}
+	return errs
 }

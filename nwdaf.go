@@ -17,7 +17,6 @@ import (
 
 	"github.com/TOSSI-Foundation/tossi-nwdaf/logger"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/service"
-	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"github.com/urfave/cli/v3"
 )
 
@@ -34,25 +33,25 @@ func newApp() *cli.Command {
 	app.Version = version
 	app.Action = action
 	app.Flags = NWDAF.GetCliCmd()
+	app.Commands = []*cli.Command{exportHistoryCommand(), modelStateCommand()}
 	return app
 }
 
 func main() {
-	tossilog.LogStart(logger.AppLog, "NWDAF")
+	logger.AppLog.Infoln("nwdaf", version)
 	// SIGTERM (Kubernetes) and SIGINT start the graceful shutdown.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := newApp().Run(ctx, os.Args); err != nil {
-		logger.AppLog.Errorw("NWDAF stopped with an error", "error", err)
+		logger.AppLog.Errorf("NWDAF run error: %v", err)
 		os.Exit(1)
 	}
 }
 
 func action(ctx context.Context, c *cli.Command) error {
 	if err := NWDAF.Initialize(ctx, c); err != nil {
-		logger.CfgLog.Errorw("Initialization failed", "error", err)
+		logger.CfgLog.Errorf("%+v", err)
 		return fmt.Errorf("failed to initialize")
 	}
-	tossilog.StartStatus(logger.AppLog, "NWDAF", nil)
 	return NWDAF.Run(ctx, version)
 }

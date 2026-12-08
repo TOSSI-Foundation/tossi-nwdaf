@@ -4,7 +4,7 @@
 //
 
 // Package context holds the NWDAF's runtime state, as the TossiCore NFs do
-// (the AMF's context package). This file is the inventory of producer NF instances: the
+// (omec-project/amf/context). This file is the inventory of producer NF instances: the
 // AMF and SMF instances whose Event Exposure the NWDAF consumes.
 package context
 

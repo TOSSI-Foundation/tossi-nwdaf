@@ -89,7 +89,7 @@ func TestDefaults(t *testing.T) {
 		{"renewBeforeFraction", c.DataCollection.RenewBeforeFraction, 0.1},
 		{"amf trigger", c.DataCollection.Amf.Trigger, "CONTINUOUS"},
 		{"amf events", len(c.DataCollection.Amf.Events), 2},
-		// D-ALL-7 P1: UE_IP_CH (UE addresses) and UPF_INFO feed no approved aggregate.
+		// Privacy rule: UE_IP_CH (UE addresses) and UPF_INFO feed no approved aggregate.
 		{"smf events", strings.Join(c.DataCollection.Smf.Events, ","), "PDU_SES_EST,PDU_SES_REL"},
 		{"unsubscribeOnShutdown", BoolValue(c.DataCollection.UnsubscribeOnShutdown), true},
 		{"requireNrfRegistration", BoolValue(c.Readiness.RequireNrfRegistration), true},
@@ -143,9 +143,9 @@ func TestStatusSubscriptionsSwitch(t *testing.T) {
 			logger.CfgLog = zap.New(core).Sugar()
 			t.Cleanup(func() { logger.CfgLog = saved })
 			LogEffective(cfg)
-			nrfLines := logs.FilterMessage("NRF configuration").FilterField(zap.String("nrf", "https://nrf:29510"))
-			if n := nrfLines.FilterField(zap.Bool("status_subscriptions", tc.want)).Len(); n != 1 {
-				t.Errorf("%d NRF log lines with status_subscriptions=%t, want 1: %v", n, tc.want, logs.All())
+			want := fmt.Sprintf("statusSubscriptions=%t", tc.want)
+			if n := logs.FilterMessageSnippet(want).FilterMessageSnippet("NRF: https://nrf:29510").Len(); n != 1 {
+				t.Errorf("%d NRF log lines with %q, want 1: %v", n, want, logs.All())
 			}
 		})
 	}
@@ -181,12 +181,12 @@ func TestNfInstanceIdResolution(t *testing.T) {
 
 func TestRegisterAddressFromEnvironment(t *testing.T) {
 	content := strings.Replace(minimal, "registerIPv4: nwdaf.aether-5gc.svc.cluster.local", "registerIPv4: POD_IP", 1)
-	t.Setenv("POD_IP", "10.42.0.17")
+	t.Setenv("POD_IP", "192.0.2.17")
 	cfg, err := Parse([]byte(content), "test.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := cfg.Configuration.ResolvedRegisterAddr; got != "10.42.0.17" {
+	if got := cfg.Configuration.ResolvedRegisterAddr; got != "192.0.2.17" {
 		t.Errorf("got %s, want the POD_IP value", got)
 	}
 }
@@ -245,7 +245,7 @@ func TestValidationErrors(t *testing.T) {
 		{"mongodb negative timeout", cfgSection, "configuration:\n  mongodb: {requestTimeout: -1s}\n", "mongodb.requestTimeout"},
 		{"mongodb huge timeout", cfgSection, "configuration:\n  mongodb: {operationTimeout: 6m}\n", "mongodb.operationTimeout"},
 		{"mongodb selection order", cfgSection, "configuration:\n  mongodb: {serverSelectionTimeout: 20s}\n", "must not exceed mongodb.operationTimeout"},
-		// D-ALL-7 P1: raw notifications are not stored, so their two settings are refused.
+		// Privacy rule: raw notifications are not stored, so their two settings are refused.
 		{"mongodb write concern", cfgSection, "configuration:\n  mongodb: {notificationWriteConcern: \"1\"}\n", "mongodb.notificationWriteConcern is no longer supported"},
 		{"notification retention", cfgSection, "configuration:\n  dataCollection: {notificationRetention: 168h}\n", "dataCollection.notificationRetention is no longer supported"},
 		{"mongodb loss tolerance", cfgSection, "configuration:\n  readiness: {mongoLossTolerance: 5s}\n", "readiness.mongoLossTolerance"},
@@ -378,7 +378,7 @@ func TestResourceMetricsDefaultsAndValidation(t *testing.T) {
 	explicit := mustParse(t, strings.Replace(minimal, cfgSection, cfgSection+`  dataCollection:
     resourceMetrics:
       enabled: true
-      apiServer: https://10.43.0.1:443
+      apiServer: https://198.51.100.1:443
       namespace: aether-5gc
       labelKey: app.kubernetes.io/name
       interval: 20s
@@ -401,7 +401,7 @@ func TestResourceMetricsDefaultsAndValidation(t *testing.T) {
 		{"timeout negative", "timeout: -1s", "resourceMetrics.timeout"},
 		{"retention below interval", "retention: 10s", "resourceMetrics.retention"},
 		{"stale below interval", "staleAfter: 10s", "resourceMetrics.staleAfter"},
-		{"api server scheme", "apiServer: http://10.43.0.1", "resourceMetrics.apiServer"},
+		{"api server scheme", "apiServer: http://198.51.100.1", "resourceMetrics.apiServer"},
 		{"namespace", "namespace: Aether_5GC", "resourceMetrics.namespace"},
 		{"label key", "labelKey: 'a b'", "resourceMetrics.labelKey"},
 		{"label key prefix", "labelKey: /app", "resourceMetrics.labelKey"},

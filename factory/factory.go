@@ -13,7 +13,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"os"
 	"slices"
 	"time"
@@ -75,6 +74,11 @@ const (
 	defaultNotifyMaxFailures     = 5
 	defaultSliceRequestedExpiry  = time.Hour
 	defaultSliceSampleInterval   = 10 * time.Second
+	defaultHistoryInterval       = time.Minute
+	defaultHistoryRetention      = 35 * 24 * time.Hour
+	defaultHistoryDelay          = 10 * time.Second
+	defaultPredictionHorizon     = 24 * time.Hour
+	defaultPredictionLookback    = 8 * 24 * time.Hour
 	defaultRMTokenFile           = "/var/run/secrets/kubernetes.io/serviceaccount/token"
 	defaultRMCaFile              = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
 
@@ -92,7 +96,7 @@ var (
 		{Type: "CONNECTIVITY_STATE_REPORT", ImmediateFlag: true},
 	}
 	// UE_IP_CH (UE addresses) and UPF_INFO are not subscribed to by default: no approved
-	// aggregate uses them (D-ALL-7 P1: UE-level data is processed only where an approved
+	// aggregate uses them (privacy rule: UE-level data is processed only where an approved
 	// aggregate needs it). They can be configured.
 	defaultSmfEvents = []string{"PDU_SES_EST", "PDU_SES_REL"}
 	// The TossiCore chart's NF Deployments (label app=<name>, Service <name>).
@@ -353,6 +357,7 @@ func applyDataCollectionDefaults(c *Configuration) {
 		d.Upf.RequestedExpiry = defaultRequestedExpiry
 	}
 	applyResourceMetricsDefaults(d)
+	applyCoreKpiDefaults(d)
 	if d.NrfLoad == nil {
 		d.NrfLoad = &NrfLoad{}
 	}
@@ -407,6 +412,43 @@ func applyAnalyticsDefaults(c *Configuration) {
 	}
 	if a.SliceLoad.SampleInterval == 0 {
 		a.SliceLoad.SampleInterval = defaultSliceSampleInterval
+	}
+	if a.History == nil {
+		a.History = &History{}
+	}
+	if a.History.Interval == 0 {
+		a.History.Interval = defaultHistoryInterval
+	}
+	if a.History.Retention == 0 {
+		a.History.Retention = defaultHistoryRetention
+	}
+	if a.History.Delay == 0 {
+		a.History.Delay = defaultHistoryDelay
+	}
+	if a.Prediction == nil {
+		a.Prediction = &Prediction{}
+	}
+	if a.Prediction.MaxHorizon == 0 {
+		a.Prediction.MaxHorizon = defaultPredictionHorizon
+	}
+	if a.Prediction.Lookback == 0 {
+		a.Prediction.Lookback = defaultPredictionLookback
+	}
+}
+
+func applyCoreKpiDefaults(d *DataCollection) {
+	if d.CoreKpi == nil {
+		d.CoreKpi = &CoreKpi{}
+	}
+	k := d.CoreKpi
+	if k.Enabled == nil {
+		k.Enabled = boolPtr(false)
+	}
+	if k.Interval == 0 {
+		k.Interval = 15 * time.Second
+	}
+	if k.Timeout == 0 {
+		k.Timeout = 5 * time.Second
 	}
 }
 
@@ -482,24 +524,33 @@ func resolve(c *Configuration) []error {
 // mongodb.url or mongodb.urlFile) is redacted.
 func LogEffective(cfg *Config) {
 	c := cfg.Configuration
-	logger.CfgLog.Infow("Configuration loaded", "file", cfg.CfgLocation, "version", cfg.GetVersion())
-	logger.CfgLog.Infow("NF instance", "name", c.NwdafName, "nf_instance", c.ResolvedNfInstanceId)
-	logger.CfgLog.Infow("SBI configuration", "scheme", c.Sbi.Scheme, "register_addr", c.ResolvedRegisterAddr, "port", c.Sbi.Port, "bind_addr", c.ResolvedBindingAddr, "services", c.ServiceNameList)
-	logger.CfgLog.Infow("NRF configuration", "nrf", c.NrfUri, "producers", c.Nrf.StatusSubscriptionNfTypes, "discovery_every", c.Nrf.ReconcileInterval, "status_subscriptions", BoolValue(c.Nrf.StatusSubscriptions))
-	logger.CfgLog.Infow("MongoDB configuration: raw notifications are not stored",
-		"enabled", BoolValue(c.Mongodb.Enabled), "url", redactURL(c.Mongodb.Url), "database", c.Mongodb.Name,
-		"request_timeout", c.Mongodb.RequestTimeout, "operation_timeout", c.Mongodb.OperationTimeout,
-		"server_selection_timeout", c.Mongodb.ServerSelectionTimeout, "loss_tolerated_for", c.Readiness.MongoLossTolerance)
-	logger.CfgLog.Infow("Data collection configuration", "amf_enabled", BoolValue(c.DataCollection.Amf.Enabled), "amf_events", c.DataCollection.Amf.Events, "smf_enabled", BoolValue(c.DataCollection.Smf.Enabled), "smf_events", c.DataCollection.Smf.Events, "static_producers", len(c.DataCollection.StaticProducers))
-	logger.CfgLog.Infow("NRF-reported load configuration", "enabled", BoolValue(c.DataCollection.NrfLoad.Enabled), "retention", c.DataCollection.NrfLoad.Retention, "nf_types", c.DataCollection.NrfLoad.NfTypes)
+	logger.CfgLog.Infof("configuration file: %s (version %s)", cfg.CfgLocation, cfg.GetVersion())
+	logger.CfgLog.Infof("NF instance: name=%s id=%s", c.NwdafName, c.ResolvedNfInstanceId)
+	logger.CfgLog.Infof("SBI: %s://%s:%d (listen %s:%d), services %v",
+		c.Sbi.Scheme, c.ResolvedRegisterAddr, c.Sbi.Port, c.ResolvedBindingAddr, c.Sbi.Port, c.ServiceNameList)
+	logger.CfgLog.Infof("NRF: %s; producers followed %v; discovery every %s; statusSubscriptions=%t",
+		c.NrfUri, c.Nrf.StatusSubscriptionNfTypes, c.Nrf.ReconcileInterval, BoolValue(c.Nrf.StatusSubscriptions))
+	logger.CfgLog.Infof("MongoDB: enabled=%t %s database %s; timeouts request %s, operation %s, server selection %s; "+
+		"readiness tolerates %s without MongoDB; raw notifications are not stored",
+		BoolValue(c.Mongodb.Enabled), redactURL(c.Mongodb.Url), c.Mongodb.Name, c.Mongodb.RequestTimeout,
+		c.Mongodb.OperationTimeout, c.Mongodb.ServerSelectionTimeout, c.Readiness.MongoLossTolerance)
+	logger.CfgLog.Infof("data collection: AMF enabled=%t events=%v; SMF enabled=%t events=%v; static producers=%d",
+		BoolValue(c.DataCollection.Amf.Enabled), c.DataCollection.Amf.Events,
+		BoolValue(c.DataCollection.Smf.Enabled), c.DataCollection.Smf.Events, len(c.DataCollection.StaticProducers))
+	logger.CfgLog.Infof("NRF-reported load: enabled=%t retention %s; status and load only for %v",
+		BoolValue(c.DataCollection.NrfLoad.Enabled), c.DataCollection.NrfLoad.Retention, c.DataCollection.NrfLoad.NfTypes)
 	if rm := c.DataCollection.ResourceMetrics; BoolValue(rm.Enabled) {
-		logger.CfgLog.Infow("Resource metrics configuration: read from metrics.k8s.io", "every", rm.Interval, "timeout", rm.Timeout, "retention", rm.Retention, "stale_after", rm.StaleAfter, "workloads", len(rm.Workloads), "label", rm.LabelKey)
+		logger.CfgLog.Infof("resource metrics: metrics.k8s.io every %s (timeout %s, retention %s, stale after %s), %d workloads by label %q",
+			rm.Interval, rm.Timeout, rm.Retention, rm.StaleAfter, len(rm.Workloads), rm.LabelKey)
 	} else {
-		logger.CfgLog.Infow("Resource metrics off")
+		logger.CfgLog.Infof("resource metrics: disabled")
 	}
-	logger.CfgLog.Infow("Metrics and health port", "port", c.MetricsPort)
+	if ck := c.DataCollection.CoreKpi; BoolValue(ck.Enabled) {
+		logger.CfgLog.Infof("core KPI: %d Prometheus targets every %s (timeout %s)", len(ck.Targets), ck.Interval, ck.Timeout)
+	}
+	logger.CfgLog.Infof("metrics and health on :%d", c.MetricsPort)
 	for _, w := range Warnings(c) {
-		logger.CfgLog.Warnw("Log effective failed", "w", tossilog.Text(w))
+		logger.CfgLog.Warnln(w)
 	}
 }
 

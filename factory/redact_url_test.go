@@ -5,8 +5,8 @@
 
 package factory
 
-// Defect N4 (V1 readiness review): a configuration error about a URL must not print the URL's
-// password. The MongoDB URL comes from a Secret (mongodb.urlFile) and holds the credentials.
+// A configuration error about a URL must not print the URL's password. The MongoDB URL comes from
+// a Secret (mongodb.urlFile) and holds the credentials.
 
 import (
 	"strings"
