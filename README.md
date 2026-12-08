@@ -16,7 +16,7 @@
   &nbsp;·&nbsp;
   <a href="https://github.com/TOSSI-Foundation/TOSSI-CORE">TOSSI Core</a>
   &nbsp;·&nbsp;
-  <a href="#build">Build from source</a>
+  <a href="#building-and-testing">Build from source</a>
 </p>
 
 ## Overview
