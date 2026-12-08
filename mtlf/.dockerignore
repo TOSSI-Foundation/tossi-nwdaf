@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+tests/
+tools/
+**/__pycache__/
+.pytest_cache/
