@@ -1,0 +1,779 @@
+# HELP amf_db_write_dropped_total Total number of UE context DB writes dropped due to a full write queue.
+# TYPE amf_db_write_dropped_total counter
+amf_db_write_dropped_total 0
+# HELP amf_ngap_associations Number of SCTP associations this AMF terminates itself. The listener is started in either mode, so in a deployment whose gNBs connect to the SCTP load balancer this AMF accepts none and the value stays zero: it counts what this process terminates, not what it serves.
+# TYPE amf_ngap_associations gauge
+amf_ngap_associations 1
+# HELP amf_ngap_last_message_timestamp_seconds Unix time of the last NGAP message this AMF received and decoded, or zero if it has received none. It advances at intake, before the message is handled, so a stalled handler behind a live intake still moves it. Exposed as a timestamp rather than an age so that staleness is computed at query time.
+# TYPE amf_ngap_last_message_timestamp_seconds gauge
+amf_ngap_last_message_timestamp_seconds 1.7956269012992759e+09
+# HELP amf_registered_ues UEs in the 5GMM-REGISTERED state on an access whose Allowed NSSAI for that access holds the S-NSSAI. A UE allowed several S-NSSAIs is counted under each, so the series do not sum to the number of registered UEs. Computed from the UE context pool at scrape time; slices the AMF supports are exposed with zero when unused.
+# TYPE amf_registered_ues gauge
+amf_registered_ues{snssai="1-010203"} 16
+# HELP amf_registration_attempts_total Registration Requests the AMF started to handle, by 5GS registration type (TS 24.501 9.11.3.7) and requested S-NSSAI. A request naming several S-NSSAIs is counted once per distinct S-NSSAI, one naming none under snssai="unknown"; an S-NSSAI the AMF does not support is counted under snssai="other".
+# TYPE amf_registration_attempts_total counter
+amf_registration_attempts_total{registration_type="initial",snssai="unknown"} 5033
+# HELP amf_registration_outcomes_total Registration Accept and Registration Reject messages built by the AMF. An accept is counted once per distinct S-NSSAI of the Allowed NSSAI it carries, with cause="none"; a reject once per distinct requested S-NSSAI, with the 5GMM cause (TS 24.501 9.11.3.2). A registration with no S-NSSAI to count is counted under snssai="unknown". Registrations ended by an Authentication Reject are not counted, since no Registration Reject is sent for them.
+# TYPE amf_registration_outcomes_total counter
+amf_registration_outcomes_total{cause="none",registration_type="initial",result="accept",snssai="1-010203"} 5033
+# HELP gnb_session_profile gNB session Profile
+# TYPE gnb_session_profile gauge
+gnb_session_profile{id="gnb1",ip="198.51.100.10:10014",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:10014",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1034",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1034",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:10355",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:10355",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:10869",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:10869",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:10986",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:10986",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:11584",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:11584",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:11809",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:11809",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:12176",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:12176",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:12209",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:12209",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1222",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1222",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:12744",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:12744",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1288",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1288",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1307",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1307",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1310",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1310",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:13135",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:13135",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:13279",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:13279",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:13389",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:13389",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:13393",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:13393",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:13773",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:13773",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:13845",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:13845",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:14328",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:14328",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1438",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1438",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:14408",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:14408",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1465",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1465",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:14687",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:14687",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:14940",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:14940",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:15042",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:15042",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:15052",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:15052",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:15118",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:15118",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:15230",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:15230",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:15248",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:15248",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1560",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1560",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:15650",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:15650",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1575",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1575",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:15750",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:15750",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1576",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1576",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:15980",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:15980",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:16236",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:16236",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:16574",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:16574",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:16680",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:16680",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:16718",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:16718",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1672",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1672",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:16760",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:16760",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:16811",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:16811",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:16938",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:16938",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1697",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1697",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17080",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17080",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17146",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17146",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17492",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17492",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17522",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17522",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17533",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17533",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17628",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17628",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17666",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17666",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17695",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17695",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1780",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1780",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17878",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:17878",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:18107",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:18107",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:18433",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:18433",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:18638",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:18638",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:18761",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:18761",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:18800",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:18800",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1885",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1885",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1887",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1887",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:19150",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:19150",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:19441",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:19441",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1946",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:1946",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:19606",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:19606",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:19686",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:19686",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:20113",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:20113",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:20218",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:20218",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:2037",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:2037",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:20567",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:20567",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:20810",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:20810",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:20935",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:20935",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:20953",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:20953",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:20975",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:20975",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:21007",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:21007",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:21102",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:21102",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:21116",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:21116",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:2133",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:2133",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:21357",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:21357",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:21389",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:21389",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:21413",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:21413",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:21460",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:21460",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:2154",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:2154",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:21657",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:21657",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:22008",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:22008",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:2213",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:2213",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:22557",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:22557",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:22612",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:22612",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:22630",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:22630",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:22733",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:22733",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:23265",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:23265",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:23450",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:23450",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:23493",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:23493",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:23936",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:23936",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:23953",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:23953",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:24475",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:24475",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:24668",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:24668",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:24823",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:24823",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:24959",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:24959",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:25047",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:25047",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:25559",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:25559",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:25714",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:25714",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:25726",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:25726",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:25852",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:25852",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:26476",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:26476",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:26727",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:26727",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:2683",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:2683",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:26857",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:26857",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:27047",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:27047",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:27312",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:27312",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:27556",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:27556",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:27962",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:27962",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:28045",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:28045",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:28065",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:28065",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29017",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29017",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29157",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29157",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29307",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29307",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29380",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29380",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:2946",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:2946",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29465",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29465",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29480",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29480",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29628",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29628",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29766",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29766",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29789",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:29789",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:2981",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:2981",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:30160",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:30160",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:30775",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:30775",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:31161",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:31161",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:31283",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:31283",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:31716",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:31716",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32101",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32101",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32121",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32121",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32124",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32124",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:3216",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:3216",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32236",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32236",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32420",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32420",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32511",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32511",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32523",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32523",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32591",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32591",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32835",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:32835",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:33017",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:33017",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:33204",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:33204",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:33314",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:33314",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:33662",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:33662",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:33728",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:33728",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:33814",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:33814",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:33957",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:33957",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:34158",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:34158",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:34384",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:34384",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:34659",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:34659",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:34745",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:34745",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:34830",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:34830",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:35068",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:35068",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:35115",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:35115",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:35555",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:35555",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:35742",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:35742",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:35859",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:35859",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:36294",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:36294",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:36534",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:36534",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:36648",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:36648",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:36665",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:36665",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:36965",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:36965",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:36969",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:36969",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:37063",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:37063",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:37134",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:37134",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:37233",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:37233",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:37242",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:37242",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:37443",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:37443",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:37726",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:37726",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:38082",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:38082",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:38115",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:38115",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:38175",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:38175",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:38196",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:38196",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:38393",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:38393",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:38506",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:38506",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:38836",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:38836",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:39048",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:39048",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:39067",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:39067",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:39674",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:39674",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:39805",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:39805",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:4059",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:4059",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:40920",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:40920",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:41187",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:41187",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:41857",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:41857",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:42011",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:42011",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:42130",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:42130",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:42372",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:42372",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:42417",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:42417",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:42759",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:42759",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:42971",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:42971",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:43042",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:43042",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:43410",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:43410",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:43903",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:43903",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:44147",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:44147",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:44280",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:44280",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:45139",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:45139",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:45585",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:45585",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:45637",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:45637",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:46203",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:46203",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:46281",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:46281",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:46301",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:46301",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:46410",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:46410",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:46590",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:46590",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:46621",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:46621",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:46818",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:46818",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:46951",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:46951",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:47096",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:47096",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:47133",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:47133",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:47231",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:47231",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:47280",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:47280",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:47411",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:47411",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:47904",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:47904",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:48085",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:48085",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:48142",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:48142",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:4816",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:4816",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:48276",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:48276",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:48336",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:48336",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:4836",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:4836",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:48443",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:48443",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:48623",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:48623",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:4865",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:4865",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:48899",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:48899",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:49223",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:49223",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:4945",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:4945",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:49535",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:49535",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:4956",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:4956",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:50239",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:50239",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:5035",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:5035",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:5043",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:5043",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:50621",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:50621",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:50622",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:50622",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:50860",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:50860",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:50889",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:50889",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:51039",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:51039",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:51174",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:51174",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:51267",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:51267",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:51413",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:51413",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:51473",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:51473",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:5204",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:5204",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:52207",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:52207",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:52641",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:52641",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:53237",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:53237",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:53784",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:53784",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:54120",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:54120",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:54465",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:54465",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:55276",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:55276",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:56227",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:56227",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:56311",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:56311",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:57340",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:57340",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:57401",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:57401",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:57731",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:57731",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:5803",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:5803",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:58052",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:58052",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:58099",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:58099",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:58191",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:58191",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:58215",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:58215",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:58360",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:58360",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:58516",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:58516",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:58662",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:58662",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:59281",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:59281",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:59730",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:59730",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:59862",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:59862",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:59872",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:59872",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:60346",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:60346",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6035",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6035",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:60452",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:60452",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6070",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6070",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:60778",state="Connected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:60778",state="Disconnected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:61057",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:61057",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6120",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6120",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:61582",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:61582",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:61977",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:61977",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6204",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6204",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:62062",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:62062",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:62150",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:62150",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6268",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6268",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:62875",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:62875",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:62879",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:62879",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:63049",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:63049",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:63840",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:63840",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:63892",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:63892",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:64035",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:64035",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:64084",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:64084",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:64321",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:64321",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:64333",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:64333",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6451",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6451",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:64643",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:64643",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6480",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6480",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:64992",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:64992",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:65053",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:65053",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:65162",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:65162",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6541",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6541",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:65433",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:65433",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6701",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6701",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6864",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:6864",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:7059",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:7059",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:7100",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:7100",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:7598",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:7598",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:7690",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:7690",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:7890",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:7890",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:8585",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:8585",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:8991",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:8991",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:9246",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:9246",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:9373",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:9373",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:9452",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:9452",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:9673",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:9673",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="gnb1",ip="198.51.100.10:9910",state="Connected",tac="000001"} 0
+gnb_session_profile{id="gnb1",ip="198.51.100.10:9910",state="Disconnected",tac="000001"} 1
+# HELP go_gc_duration_seconds A summary of the wall-time pause (stop-the-world) duration in garbage collection cycles.
+# TYPE go_gc_duration_seconds summary
+go_gc_duration_seconds{quantile="0"} 9.1739e-05
+go_gc_duration_seconds{quantile="0.25"} 0.000139186
+go_gc_duration_seconds{quantile="0.5"} 0.000181927
+go_gc_duration_seconds{quantile="0.75"} 0.000274088
+go_gc_duration_seconds{quantile="1"} 0.009595444
+go_gc_duration_seconds_sum 1.668117632
+go_gc_duration_seconds_count 2630
+# HELP go_gc_gogc_percent Heap size target percentage configured by the user, otherwise 100. This value is set by the GOGC environment variable, and the runtime/debug.SetGCPercent function. Sourced from /gc/gogc:percent.
+# TYPE go_gc_gogc_percent gauge
+go_gc_gogc_percent 200
+# HELP go_gc_gomemlimit_bytes Go runtime memory limit configured by the user, otherwise math.MaxInt64. This value is set by the GOMEMLIMIT environment variable, and the runtime/debug.SetMemoryLimit function. Sourced from /gc/gomemlimit:bytes.
+# TYPE go_gc_gomemlimit_bytes gauge
+go_gc_gomemlimit_bytes 9.223372036854776e+18
+# HELP go_goroutines Number of goroutines that currently exist.
+# TYPE go_goroutines gauge
+go_goroutines 119
+# HELP go_info Information about the Go environment.
+# TYPE go_info gauge
+go_info{version="go1.27.1"} 1
+# HELP go_memstats_alloc_bytes Number of bytes allocated in heap and currently in use. Equals to /memory/classes/heap/objects:bytes.
+# TYPE go_memstats_alloc_bytes gauge
+go_memstats_alloc_bytes 1.084476e+07
+# HELP go_memstats_alloc_bytes_total Total number of bytes allocated in heap until now, even if released already. Equals to /gc/heap/allocs:bytes.
+# TYPE go_memstats_alloc_bytes_total counter
+go_memstats_alloc_bytes_total 3.829754544e+10
+# HELP go_memstats_buck_hash_sys_bytes Number of bytes used by the profiling bucket hash table. Equals to /memory/classes/profiling/buckets:bytes.
+# TYPE go_memstats_buck_hash_sys_bytes gauge
+go_memstats_buck_hash_sys_bytes 2.901288e+06
+# HELP go_memstats_frees_total Total number of heap objects frees. Equals to /gc/heap/frees:objects + /gc/heap/tiny/allocs:objects.
+# TYPE go_memstats_frees_total counter
+go_memstats_frees_total 2.59623606e+08
+# HELP go_memstats_gc_sys_bytes Number of bytes used for garbage collection system metadata. Equals to /memory/classes/metadata/other:bytes.
+# TYPE go_memstats_gc_sys_bytes gauge
+go_memstats_gc_sys_bytes 4.612352e+06
+# HELP go_memstats_heap_alloc_bytes Number of heap bytes allocated and currently in use, same as go_memstats_alloc_bytes. Equals to /memory/classes/heap/objects:bytes.
+# TYPE go_memstats_heap_alloc_bytes gauge
+go_memstats_heap_alloc_bytes 1.084476e+07
+# HELP go_memstats_heap_idle_bytes Number of heap bytes waiting to be used. Equals to /memory/classes/heap/released:bytes + /memory/classes/heap/free:bytes.
+# TYPE go_memstats_heap_idle_bytes gauge
+go_memstats_heap_idle_bytes 5.36576e+07
+# HELP go_memstats_heap_inuse_bytes Number of heap bytes that are in use. Equals to /memory/classes/heap/objects:bytes + /memory/classes/heap/unused:bytes
+# TYPE go_memstats_heap_inuse_bytes gauge
+go_memstats_heap_inuse_bytes 2.2462464e+07
+# HELP go_memstats_heap_objects Number of currently allocated objects. Equals to /gc/heap/objects:objects.
+# TYPE go_memstats_heap_objects gauge
+go_memstats_heap_objects 51688
+# HELP go_memstats_heap_released_bytes Number of heap bytes released to OS. Equals to /memory/classes/heap/released:bytes.
+# TYPE go_memstats_heap_released_bytes gauge
+go_memstats_heap_released_bytes 4.8070656e+07
+# HELP go_memstats_heap_sys_bytes Number of heap bytes obtained from system. Equals to /memory/classes/heap/objects:bytes + /memory/classes/heap/unused:bytes + /memory/classes/heap/released:bytes + /memory/classes/heap/free:bytes.
+# TYPE go_memstats_heap_sys_bytes gauge
+go_memstats_heap_sys_bytes 7.6120064e+07
+# HELP go_memstats_last_gc_time_seconds Number of seconds since 1970 of last garbage collection.
+# TYPE go_memstats_last_gc_time_seconds gauge
+go_memstats_last_gc_time_seconds 1.7956273814836621e+09
+# HELP go_memstats_mallocs_total Total number of heap objects allocated, both live and gc-ed. Semantically a counter version for go_memstats_heap_objects gauge. Equals to /gc/heap/allocs:objects + /gc/heap/tiny/allocs:objects.
+# TYPE go_memstats_mallocs_total counter
+go_memstats_mallocs_total 2.59675294e+08
+# HELP go_memstats_mcache_inuse_bytes Number of bytes in use by mcache structures. Equals to /memory/classes/metadata/mcache/inuse:bytes.
+# TYPE go_memstats_mcache_inuse_bytes gauge
+go_memstats_mcache_inuse_bytes 27552
+# HELP go_memstats_mcache_sys_bytes Number of bytes used for mcache structures obtained from system. Equals to /memory/classes/metadata/mcache/inuse:bytes + /memory/classes/metadata/mcache/free:bytes.
+# TYPE go_memstats_mcache_sys_bytes gauge
+go_memstats_mcache_sys_bytes 32144
+# HELP go_memstats_mspan_inuse_bytes Number of bytes in use by mspan structures. Equals to /memory/classes/metadata/mspan/inuse:bytes.
+# TYPE go_memstats_mspan_inuse_bytes gauge
+go_memstats_mspan_inuse_bytes 455360
+# HELP go_memstats_mspan_sys_bytes Number of bytes used for mspan structures obtained from system. Equals to /memory/classes/metadata/mspan/inuse:bytes + /memory/classes/metadata/mspan/free:bytes.
+# TYPE go_memstats_mspan_sys_bytes gauge
+go_memstats_mspan_sys_bytes 848640
+# HELP go_memstats_next_gc_bytes Number of heap bytes when next garbage collection will take place. Equals to /gc/heap/goal:bytes.
+# TYPE go_memstats_next_gc_bytes gauge
+go_memstats_next_gc_bytes 2.9152412e+07
+# HELP go_memstats_other_sys_bytes Number of bytes used for other system allocations. Equals to /memory/classes/other:bytes.
+# TYPE go_memstats_other_sys_bytes gauge
+go_memstats_other_sys_bytes 1.757792e+06
+# HELP go_memstats_stack_inuse_bytes Number of bytes obtained from system for stack allocator in non-CGO environments. Equals to /memory/classes/heap/stacks:bytes.
+# TYPE go_memstats_stack_inuse_bytes gauge
+go_memstats_stack_inuse_bytes 3.571712e+06
+# HELP go_memstats_stack_sys_bytes Number of bytes obtained from system for stack allocator. Equals to /memory/classes/heap/stacks:bytes + /memory/classes/os-stacks:bytes.
+# TYPE go_memstats_stack_sys_bytes gauge
+go_memstats_stack_sys_bytes 3.571712e+06
+# HELP go_memstats_sys_bytes Number of bytes obtained from system. Equals to /memory/classes/total:byte.
+# TYPE go_memstats_sys_bytes gauge
+go_memstats_sys_bytes 8.9843992e+07
+# HELP go_sched_gomaxprocs_threads The current runtime.GOMAXPROCS setting, or the number of operating system threads that can execute user-level Go code simultaneously. Sourced from /sched/gomaxprocs:threads.
+# TYPE go_sched_gomaxprocs_threads gauge
+go_sched_gomaxprocs_threads 12
+# HELP go_threads Number of OS threads created.
+# TYPE go_threads gauge
+go_threads 28
+# HELP ngap_messages_total ngap interface counters
+# TYPE ngap_messages_total counter
+ngap_messages_total{amf_id="00000000-0000-4000-8000-000000000001",direction="in",msg_type="InitialContextSetup",reason="",result="success"} 5033
+ngap_messages_total{amf_id="00000000-0000-4000-8000-000000000001",direction="in",msg_type="InitialUEMessage",reason="",result=""} 5033
+ngap_messages_total{amf_id="00000000-0000-4000-8000-000000000001",direction="in",msg_type="NGSetup",reason="",result=""} 313
+ngap_messages_total{amf_id="00000000-0000-4000-8000-000000000001",direction="in",msg_type="PDUSessionResourceSetup",reason="",result="success"} 5033
+ngap_messages_total{amf_id="00000000-0000-4000-8000-000000000001",direction="in",msg_type="UEContextRelease",reason="",result="success"} 5017
+ngap_messages_total{amf_id="00000000-0000-4000-8000-000000000001",direction="in",msg_type="UplinkNASTransport",reason="",result=""} 25149
+ngap_messages_total{amf_id="00000000-0000-4000-8000-000000000001",direction="out",msg_type="DownlinkNASTransport",reason="",result=""} 15083
+ngap_messages_total{amf_id="00000000-0000-4000-8000-000000000001",direction="out",msg_type="InitialContextSetup",reason="",result=""} 5033
+ngap_messages_total{amf_id="00000000-0000-4000-8000-000000000001",direction="out",msg_type="NGSetup",reason="",result="success"} 313
+ngap_messages_total{amf_id="00000000-0000-4000-8000-000000000001",direction="out",msg_type="PDUSessionResourceSetup",reason="",result=""} 5033
+ngap_messages_total{amf_id="00000000-0000-4000-8000-000000000001",direction="out",msg_type="UEContextRelease",reason="",result=""} 5017
+# HELP process_cpu_seconds_total Total user and system CPU time spent in seconds.
+# TYPE process_cpu_seconds_total counter
+process_cpu_seconds_total 707.4
+# HELP process_max_fds Maximum number of open file descriptors.
+# TYPE process_max_fds gauge
+process_max_fds 1.048576e+06
+# HELP process_network_receive_bytes_total Number of bytes received by the process over the network.
+# TYPE process_network_receive_bytes_total counter
+process_network_receive_bytes_total 8.15963632e+08
+# HELP process_network_transmit_bytes_total Number of bytes sent by the process over the network.
+# TYPE process_network_transmit_bytes_total counter
+process_network_transmit_bytes_total 5.88762514e+08
+# HELP process_open_fds Number of open file descriptors.
+# TYPE process_open_fds gauge
+process_open_fds 38
+# HELP process_resident_memory_bytes Resident memory size in bytes.
+# TYPE process_resident_memory_bytes gauge
+process_resident_memory_bytes 5.4915072e+07
+# HELP process_start_time_seconds Start time of the process since unix epoch in seconds.
+# TYPE process_start_time_seconds gauge
+process_start_time_seconds 1.79534996772e+09
+# HELP process_virtual_memory_bytes Virtual memory size in bytes.
+# TYPE process_virtual_memory_bytes gauge
+process_virtual_memory_bytes 1.418678272e+09
+# HELP process_virtual_memory_max_bytes Maximum amount of virtual memory available in bytes.
+# TYPE process_virtual_memory_max_bytes gauge
+process_virtual_memory_max_bytes 1.8446744073709552e+19
+# HELP promhttp_metric_handler_requests_in_flight Current number of scrapes being served.
+# TYPE promhttp_metric_handler_requests_in_flight gauge
+promhttp_metric_handler_requests_in_flight 1
+# HELP promhttp_metric_handler_requests_total Total number of scrapes by HTTP status code.
+# TYPE promhttp_metric_handler_requests_total counter
+promhttp_metric_handler_requests_total{code="200"} 18432
+promhttp_metric_handler_requests_total{code="500"} 0
+promhttp_metric_handler_requests_total{code="503"} 0

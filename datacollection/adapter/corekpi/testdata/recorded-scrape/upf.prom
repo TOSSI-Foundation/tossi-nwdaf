@@ -1,0 +1,347 @@
+# HELP go_gc_duration_seconds A summary of the wall-time pause (stop-the-world) duration in garbage collection cycles.
+# TYPE go_gc_duration_seconds summary
+go_gc_duration_seconds{quantile="0"} 6.6119e-05
+go_gc_duration_seconds{quantile="0.25"} 9.1599e-05
+go_gc_duration_seconds{quantile="0.5"} 0.000110516
+go_gc_duration_seconds{quantile="0.75"} 0.000141966
+go_gc_duration_seconds{quantile="1"} 0.005785768
+go_gc_duration_seconds_sum 16.088929919
+go_gc_duration_seconds_count 89139
+# HELP go_gc_gogc_percent Heap size target percentage configured by the user, otherwise 100. This value is set by the GOGC environment variable, and the runtime/debug.SetGCPercent function. Sourced from /gc/gogc:percent.
+# TYPE go_gc_gogc_percent gauge
+go_gc_gogc_percent 100
+# HELP go_gc_gomemlimit_bytes Go runtime memory limit configured by the user, otherwise math.MaxInt64. This value is set by the GOMEMLIMIT environment variable, and the runtime/debug.SetMemoryLimit function. Sourced from /gc/gomemlimit:bytes.
+# TYPE go_gc_gomemlimit_bytes gauge
+go_gc_gomemlimit_bytes 9.223372036854776e+18
+# HELP go_goroutines Number of goroutines that currently exist.
+# TYPE go_goroutines gauge
+go_goroutines 26
+# HELP go_info Information about the Go environment.
+# TYPE go_info gauge
+go_info{version="go1.27.1"} 1
+# HELP go_memstats_alloc_bytes Number of bytes allocated in heap and currently in use. Equals to /memory/classes/heap/objects:bytes.
+# TYPE go_memstats_alloc_bytes gauge
+go_memstats_alloc_bytes 3.188152e+06
+# HELP go_memstats_alloc_bytes_total Total number of bytes allocated in heap until now, even if released already. Equals to /gc/heap/allocs:bytes.
+# TYPE go_memstats_alloc_bytes_total counter
+go_memstats_alloc_bytes_total 1.7035937644e+11
+# HELP go_memstats_buck_hash_sys_bytes Number of bytes used by the profiling bucket hash table. Equals to /memory/classes/profiling/buckets:bytes.
+# TYPE go_memstats_buck_hash_sys_bytes gauge
+go_memstats_buck_hash_sys_bytes 1.444639e+06
+# HELP go_memstats_frees_total Total number of heap objects frees. Equals to /gc/heap/frees:objects + /gc/heap/tiny/allocs:objects.
+# TYPE go_memstats_frees_total counter
+go_memstats_frees_total 1.930086528e+09
+# HELP go_memstats_gc_sys_bytes Number of bytes used for garbage collection system metadata. Equals to /memory/classes/metadata/other:bytes.
+# TYPE go_memstats_gc_sys_bytes gauge
+go_memstats_gc_sys_bytes 3.94624e+06
+# HELP go_memstats_heap_alloc_bytes Number of heap bytes allocated and currently in use, same as go_memstats_alloc_bytes. Equals to /memory/classes/heap/objects:bytes.
+# TYPE go_memstats_heap_alloc_bytes gauge
+go_memstats_heap_alloc_bytes 3.188152e+06
+# HELP go_memstats_heap_idle_bytes Number of heap bytes waiting to be used. Equals to /memory/classes/heap/released:bytes + /memory/classes/heap/free:bytes.
+# TYPE go_memstats_heap_idle_bytes gauge
+go_memstats_heap_idle_bytes 1.3500416e+07
+# HELP go_memstats_heap_inuse_bytes Number of heap bytes that are in use. Equals to /memory/classes/heap/objects:bytes + /memory/classes/heap/unused:bytes
+# TYPE go_memstats_heap_inuse_bytes gauge
+go_memstats_heap_inuse_bytes 6.094848e+06
+# HELP go_memstats_heap_objects Number of currently allocated objects. Equals to /gc/heap/objects:objects.
+# TYPE go_memstats_heap_objects gauge
+go_memstats_heap_objects 14867
+# HELP go_memstats_heap_released_bytes Number of heap bytes released to OS. Equals to /memory/classes/heap/released:bytes.
+# TYPE go_memstats_heap_released_bytes gauge
+go_memstats_heap_released_bytes 1.2025856e+07
+# HELP go_memstats_heap_sys_bytes Number of heap bytes obtained from system. Equals to /memory/classes/heap/objects:bytes + /memory/classes/heap/unused:bytes + /memory/classes/heap/released:bytes + /memory/classes/heap/free:bytes.
+# TYPE go_memstats_heap_sys_bytes gauge
+go_memstats_heap_sys_bytes 1.9595264e+07
+# HELP go_memstats_last_gc_time_seconds Number of seconds since 1970 of last garbage collection.
+# TYPE go_memstats_last_gc_time_seconds gauge
+go_memstats_last_gc_time_seconds 1.7956274033180854e+09
+# HELP go_memstats_mallocs_total Total number of heap objects allocated, both live and gc-ed. Semantically a counter version for go_memstats_heap_objects gauge. Equals to /gc/heap/allocs:objects + /gc/heap/tiny/allocs:objects.
+# TYPE go_memstats_mallocs_total counter
+go_memstats_mallocs_total 1.930101395e+09
+# HELP go_memstats_mcache_inuse_bytes Number of bytes in use by mcache structures. Equals to /memory/classes/metadata/mcache/inuse:bytes.
+# TYPE go_memstats_mcache_inuse_bytes gauge
+go_memstats_mcache_inuse_bytes 27552
+# HELP go_memstats_mcache_sys_bytes Number of bytes used for mcache structures obtained from system. Equals to /memory/classes/metadata/mcache/inuse:bytes + /memory/classes/metadata/mcache/free:bytes.
+# TYPE go_memstats_mcache_sys_bytes gauge
+go_memstats_mcache_sys_bytes 32144
+# HELP go_memstats_mspan_inuse_bytes Number of bytes in use by mspan structures. Equals to /memory/classes/metadata/mspan/inuse:bytes.
+# TYPE go_memstats_mspan_inuse_bytes gauge
+go_memstats_mspan_inuse_bytes 229440
+# HELP go_memstats_mspan_sys_bytes Number of bytes used for mspan structures obtained from system. Equals to /memory/classes/metadata/mspan/inuse:bytes + /memory/classes/metadata/mspan/free:bytes.
+# TYPE go_memstats_mspan_sys_bytes gauge
+go_memstats_mspan_sys_bytes 342720
+# HELP go_memstats_next_gc_bytes Number of heap bytes when next garbage collection will take place. Equals to /gc/heap/goal:bytes.
+# TYPE go_memstats_next_gc_bytes gauge
+go_memstats_next_gc_bytes 5.037002e+06
+# HELP go_memstats_other_sys_bytes Number of bytes used for other system allocations. Equals to /memory/classes/other:bytes.
+# TYPE go_memstats_other_sys_bytes gauge
+go_memstats_other_sys_bytes 2.354857e+06
+# HELP go_memstats_stack_inuse_bytes Number of bytes obtained from system for stack allocator in non-CGO environments. Equals to /memory/classes/heap/stacks:bytes.
+# TYPE go_memstats_stack_inuse_bytes gauge
+go_memstats_stack_inuse_bytes 1.376256e+06
+# HELP go_memstats_stack_sys_bytes Number of bytes obtained from system for stack allocator. Equals to /memory/classes/heap/stacks:bytes + /memory/classes/os-stacks:bytes.
+# TYPE go_memstats_stack_sys_bytes gauge
+go_memstats_stack_sys_bytes 1.376256e+06
+# HELP go_memstats_sys_bytes Number of bytes obtained from system. Equals to /memory/classes/total:byte.
+# TYPE go_memstats_sys_bytes gauge
+go_memstats_sys_bytes 2.909212e+07
+# HELP go_sched_gomaxprocs_threads The current runtime.GOMAXPROCS setting, or the number of operating system threads that can execute user-level Go code simultaneously. Sourced from /sched/gomaxprocs:threads.
+# TYPE go_sched_gomaxprocs_threads gauge
+go_sched_gomaxprocs_threads 12
+# HELP go_threads Number of OS threads created.
+# TYPE go_threads gauge
+go_threads 19
+# HELP pfcp_messages_duration_seconds The latency of the PFCP request
+# TYPE pfcp_messages_duration_seconds histogram
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Association Setup Request",node_id="203.0.113.10",le="1e-06"} 0
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Association Setup Request",node_id="203.0.113.10",le="1e-05"} 0
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Association Setup Request",node_id="203.0.113.10",le="0.0001"} 1
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Association Setup Request",node_id="203.0.113.10",le="0.001"} 1
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Association Setup Request",node_id="203.0.113.10",le="0.01"} 1
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Association Setup Request",node_id="203.0.113.10",le="0.1"} 1
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Association Setup Request",node_id="203.0.113.10",le="1"} 1
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Association Setup Request",node_id="203.0.113.10",le="10"} 1
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Association Setup Request",node_id="203.0.113.10",le="+Inf"} 1
+pfcp_messages_duration_seconds_sum{direction="Incoming",message_type="Association Setup Request",node_id="203.0.113.10"} 6.6963e-05
+pfcp_messages_duration_seconds_count{direction="Incoming",message_type="Association Setup Request",node_id="203.0.113.10"} 1
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Heartbeat Request",node_id="203.0.113.10",le="1e-06"} 0
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Heartbeat Request",node_id="203.0.113.10",le="1e-05"} 25998
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Heartbeat Request",node_id="203.0.113.10",le="0.0001"} 27740
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Heartbeat Request",node_id="203.0.113.10",le="0.001"} 27741
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Heartbeat Request",node_id="203.0.113.10",le="0.01"} 27741
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Heartbeat Request",node_id="203.0.113.10",le="0.1"} 27741
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Heartbeat Request",node_id="203.0.113.10",le="1"} 27741
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Heartbeat Request",node_id="203.0.113.10",le="10"} 27741
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Heartbeat Request",node_id="203.0.113.10",le="+Inf"} 27741
+pfcp_messages_duration_seconds_sum{direction="Incoming",message_type="Heartbeat Request",node_id="203.0.113.10"} 0.2006440960000002
+pfcp_messages_duration_seconds_count{direction="Incoming",message_type="Heartbeat Request",node_id="203.0.113.10"} 27741
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Deletion Request",node_id="203.0.113.10",le="1e-06"} 0
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Deletion Request",node_id="203.0.113.10",le="1e-05"} 0
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Deletion Request",node_id="203.0.113.10",le="0.0001"} 0
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Deletion Request",node_id="203.0.113.10",le="0.001"} 0
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Deletion Request",node_id="203.0.113.10",le="0.01"} 5009
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Deletion Request",node_id="203.0.113.10",le="0.1"} 5016
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Deletion Request",node_id="203.0.113.10",le="1"} 5017
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Deletion Request",node_id="203.0.113.10",le="10"} 5017
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Deletion Request",node_id="203.0.113.10",le="+Inf"} 5017
+pfcp_messages_duration_seconds_sum{direction="Incoming",message_type="Session Deletion Request",node_id="203.0.113.10"} 11.223246082999976
+pfcp_messages_duration_seconds_count{direction="Incoming",message_type="Session Deletion Request",node_id="203.0.113.10"} 5017
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Establishment Request",node_id="203.0.113.10",le="1e-06"} 0
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Establishment Request",node_id="203.0.113.10",le="1e-05"} 0
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Establishment Request",node_id="203.0.113.10",le="0.0001"} 0
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Establishment Request",node_id="203.0.113.10",le="0.001"} 0
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Establishment Request",node_id="203.0.113.10",le="0.01"} 4988
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Establishment Request",node_id="203.0.113.10",le="0.1"} 5030
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Establishment Request",node_id="203.0.113.10",le="1"} 5033
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Establishment Request",node_id="203.0.113.10",le="10"} 5033
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Establishment Request",node_id="203.0.113.10",le="+Inf"} 5033
+pfcp_messages_duration_seconds_sum{direction="Incoming",message_type="Session Establishment Request",node_id="203.0.113.10"} 17.29050321200003
+pfcp_messages_duration_seconds_count{direction="Incoming",message_type="Session Establishment Request",node_id="203.0.113.10"} 5033
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Modification Request",node_id="203.0.113.10",le="1e-06"} 0
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Modification Request",node_id="203.0.113.10",le="1e-05"} 0
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Modification Request",node_id="203.0.113.10",le="0.0001"} 0
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Modification Request",node_id="203.0.113.10",le="0.001"} 3347
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Modification Request",node_id="203.0.113.10",le="0.01"} 5029
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Modification Request",node_id="203.0.113.10",le="0.1"} 5030
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Modification Request",node_id="203.0.113.10",le="1"} 5033
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Modification Request",node_id="203.0.113.10",le="10"} 5033
+pfcp_messages_duration_seconds_bucket{direction="Incoming",message_type="Session Modification Request",node_id="203.0.113.10",le="+Inf"} 5033
+pfcp_messages_duration_seconds_sum{direction="Incoming",message_type="Session Modification Request",node_id="203.0.113.10"} 5.626383241000006
+pfcp_messages_duration_seconds_count{direction="Incoming",message_type="Session Modification Request",node_id="203.0.113.10"} 5033
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Association Setup Response",node_id="203.0.113.10",le="1e-06"} 0
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Association Setup Response",node_id="203.0.113.10",le="1e-05"} 0
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Association Setup Response",node_id="203.0.113.10",le="0.0001"} 1
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Association Setup Response",node_id="203.0.113.10",le="0.001"} 1
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Association Setup Response",node_id="203.0.113.10",le="0.01"} 1
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Association Setup Response",node_id="203.0.113.10",le="0.1"} 1
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Association Setup Response",node_id="203.0.113.10",le="1"} 1
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Association Setup Response",node_id="203.0.113.10",le="10"} 1
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Association Setup Response",node_id="203.0.113.10",le="+Inf"} 1
+pfcp_messages_duration_seconds_sum{direction="Outgoing",message_type="Association Setup Response",node_id="203.0.113.10"} 6.0884e-05
+pfcp_messages_duration_seconds_count{direction="Outgoing",message_type="Association Setup Response",node_id="203.0.113.10"} 1
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Heartbeat Response",node_id="203.0.113.10",le="1e-06"} 0
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Heartbeat Response",node_id="203.0.113.10",le="1e-05"} 0
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Heartbeat Response",node_id="203.0.113.10",le="0.0001"} 26521
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Heartbeat Response",node_id="203.0.113.10",le="0.001"} 27741
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Heartbeat Response",node_id="203.0.113.10",le="0.01"} 27741
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Heartbeat Response",node_id="203.0.113.10",le="0.1"} 27741
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Heartbeat Response",node_id="203.0.113.10",le="1"} 27741
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Heartbeat Response",node_id="203.0.113.10",le="10"} 27741
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Heartbeat Response",node_id="203.0.113.10",le="+Inf"} 27741
+pfcp_messages_duration_seconds_sum{direction="Outgoing",message_type="Heartbeat Response",node_id="203.0.113.10"} 1.8632984790000044
+pfcp_messages_duration_seconds_count{direction="Outgoing",message_type="Heartbeat Response",node_id="203.0.113.10"} 27741
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Deletion Response",node_id="203.0.113.10",le="1e-06"} 0
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Deletion Response",node_id="203.0.113.10",le="1e-05"} 0
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Deletion Response",node_id="203.0.113.10",le="0.0001"} 4835
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Deletion Response",node_id="203.0.113.10",le="0.001"} 5012
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Deletion Response",node_id="203.0.113.10",le="0.01"} 5017
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Deletion Response",node_id="203.0.113.10",le="0.1"} 5017
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Deletion Response",node_id="203.0.113.10",le="1"} 5017
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Deletion Response",node_id="203.0.113.10",le="10"} 5017
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Deletion Response",node_id="203.0.113.10",le="+Inf"} 5017
+pfcp_messages_duration_seconds_sum{direction="Outgoing",message_type="Session Deletion Response",node_id="203.0.113.10"} 0.29180146699999976
+pfcp_messages_duration_seconds_count{direction="Outgoing",message_type="Session Deletion Response",node_id="203.0.113.10"} 5017
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Establishment Response",node_id="203.0.113.10",le="1e-06"} 0
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Establishment Response",node_id="203.0.113.10",le="1e-05"} 0
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Establishment Response",node_id="203.0.113.10",le="0.0001"} 4500
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Establishment Response",node_id="203.0.113.10",le="0.001"} 5022
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Establishment Response",node_id="203.0.113.10",le="0.01"} 5033
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Establishment Response",node_id="203.0.113.10",le="0.1"} 5033
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Establishment Response",node_id="203.0.113.10",le="1"} 5033
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Establishment Response",node_id="203.0.113.10",le="10"} 5033
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Establishment Response",node_id="203.0.113.10",le="+Inf"} 5033
+pfcp_messages_duration_seconds_sum{direction="Outgoing",message_type="Session Establishment Response",node_id="203.0.113.10"} 0.39909616600000003
+pfcp_messages_duration_seconds_count{direction="Outgoing",message_type="Session Establishment Response",node_id="203.0.113.10"} 5033
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Modification Response",node_id="203.0.113.10",le="1e-06"} 0
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Modification Response",node_id="203.0.113.10",le="1e-05"} 0
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Modification Response",node_id="203.0.113.10",le="0.0001"} 4906
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Modification Response",node_id="203.0.113.10",le="0.001"} 5029
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Modification Response",node_id="203.0.113.10",le="0.01"} 5033
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Modification Response",node_id="203.0.113.10",le="0.1"} 5033
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Modification Response",node_id="203.0.113.10",le="1"} 5033
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Modification Response",node_id="203.0.113.10",le="10"} 5033
+pfcp_messages_duration_seconds_bucket{direction="Outgoing",message_type="Session Modification Response",node_id="203.0.113.10",le="+Inf"} 5033
+pfcp_messages_duration_seconds_sum{direction="Outgoing",message_type="Session Modification Response",node_id="203.0.113.10"} 0.2717367079999997
+pfcp_messages_duration_seconds_count{direction="Outgoing",message_type="Session Modification Response",node_id="203.0.113.10"} 5033
+# HELP pfcp_messages_total Counter for incoming and outgoing PFCP messages
+# TYPE pfcp_messages_total counter
+pfcp_messages_total{direction="Incoming",message_type="Association Setup Request",node_id="203.0.113.10",result="Success"} 1
+pfcp_messages_total{direction="Incoming",message_type="Heartbeat Request",node_id="203.0.113.10",result="Success"} 27741
+pfcp_messages_total{direction="Incoming",message_type="Session Deletion Request",node_id="203.0.113.10",result="Success"} 5017
+pfcp_messages_total{direction="Incoming",message_type="Session Establishment Request",node_id="203.0.113.10",result="Success"} 5033
+pfcp_messages_total{direction="Incoming",message_type="Session Modification Request",node_id="203.0.113.10",result="Success"} 5033
+pfcp_messages_total{direction="Outgoing",message_type="Association Setup Response",node_id="203.0.113.10",result="Success"} 1
+pfcp_messages_total{direction="Outgoing",message_type="Heartbeat Response",node_id="203.0.113.10",result="Success"} 27741
+pfcp_messages_total{direction="Outgoing",message_type="Session Deletion Response",node_id="203.0.113.10",result="Success"} 5017
+pfcp_messages_total{direction="Outgoing",message_type="Session Establishment Response",node_id="203.0.113.10",result="Success"} 5033
+pfcp_messages_total{direction="Outgoing",message_type="Session Modification Response",node_id="203.0.113.10",result="Success"} 5033
+# HELP pfcp_session_duration_seconds The lifetime of PFCP session
+# TYPE pfcp_session_duration_seconds histogram
+pfcp_session_duration_seconds_bucket{node_id="203.0.113.10",le="60"} 20
+pfcp_session_duration_seconds_bucket{node_id="203.0.113.10",le="600"} 28
+pfcp_session_duration_seconds_bucket{node_id="203.0.113.10",le="1800"} 5017
+pfcp_session_duration_seconds_bucket{node_id="203.0.113.10",le="3600"} 5017
+pfcp_session_duration_seconds_bucket{node_id="203.0.113.10",le="21600"} 5017
+pfcp_session_duration_seconds_bucket{node_id="203.0.113.10",le="43200"} 5017
+pfcp_session_duration_seconds_bucket{node_id="203.0.113.10",le="86400"} 5017
+pfcp_session_duration_seconds_bucket{node_id="203.0.113.10",le="604800"} 5017
+pfcp_session_duration_seconds_bucket{node_id="203.0.113.10",le="2.4192e+06"} 5017
+pfcp_session_duration_seconds_bucket{node_id="203.0.113.10",le="+Inf"} 5017
+pfcp_session_duration_seconds_sum{node_id="203.0.113.10"} 4.0594200955071175e+06
+pfcp_session_duration_seconds_count{node_id="203.0.113.10"} 5017
+# HELP pfcp_sessions Number of PFCP sessions currently in the UPF
+# TYPE pfcp_sessions gauge
+pfcp_sessions{node_id="203.0.113.10"} 16
+# HELP process_cpu_seconds_total Total user and system CPU time spent in seconds.
+# TYPE process_cpu_seconds_total counter
+process_cpu_seconds_total 1222.22
+# HELP process_max_fds Maximum number of open file descriptors.
+# TYPE process_max_fds gauge
+process_max_fds 1.048576e+06
+# HELP process_network_receive_bytes_total Number of bytes received by the process over the network.
+# TYPE process_network_receive_bytes_total counter
+process_network_receive_bytes_total 1.339959656e+09
+# HELP process_network_transmit_bytes_total Number of bytes sent by the process over the network.
+# TYPE process_network_transmit_bytes_total counter
+process_network_transmit_bytes_total 7.59988546e+08
+# HELP process_open_fds Number of open file descriptors.
+# TYPE process_open_fds gauge
+process_open_fds 16
+# HELP process_resident_memory_bytes Resident memory size in bytes.
+# TYPE process_resident_memory_bytes gauge
+process_resident_memory_bytes 2.021376e+07
+# HELP process_start_time_seconds Start time of the process since unix epoch in seconds.
+# TYPE process_start_time_seconds gauge
+process_start_time_seconds 1.79534997256e+09
+# HELP process_virtual_memory_bytes Virtual memory size in bytes.
+# TYPE process_virtual_memory_bytes gauge
+process_virtual_memory_bytes 1.376673792e+09
+# HELP process_virtual_memory_max_bytes Maximum amount of virtual memory available in bytes.
+# TYPE process_virtual_memory_max_bytes gauge
+process_virtual_memory_max_bytes 1.8446744073709552e+19
+# HELP promhttp_metric_handler_requests_in_flight Current number of scrapes being served.
+# TYPE promhttp_metric_handler_requests_in_flight gauge
+promhttp_metric_handler_requests_in_flight 1
+# HELP promhttp_metric_handler_requests_total Total number of scrapes by HTTP status code.
+# TYPE promhttp_metric_handler_requests_total counter
+promhttp_metric_handler_requests_total{code="200"} 18435
+promhttp_metric_handler_requests_total{code="500"} 0
+promhttp_metric_handler_requests_total{code="503"} 0
+# HELP upf_bytes_count Shows the number of bytes received by the UPF port
+# TYPE upf_bytes_count counter
+upf_bytes_count{dir="rx",iface="Access"} 5.5260747e+08
+upf_bytes_count{dir="rx",iface="Core"} 3.74539008e+08
+upf_bytes_count{dir="tx",iface="Access"} 5.42280982e+08
+upf_bytes_count{dir="tx",iface="Core"} 3.6421857e+08
+# HELP upf_dropped_count Shows the number of packets dropped on receive by the UPF port
+# TYPE upf_dropped_count counter
+upf_dropped_count{dir="rx",iface="Access"} 0
+upf_dropped_count{dir="rx",iface="Core"} 0
+upf_dropped_count{dir="tx",iface="Access"} 0
+upf_dropped_count{dir="tx",iface="Core"} 0
+# HELP upf_jitter_ns Shows the packet processing jitter percentiles in UPF
+# TYPE upf_jitter_ns summary
+upf_jitter_ns{iface="Access",quantile="50"} 2600
+upf_jitter_ns{iface="Access",quantile="75"} 16800
+upf_jitter_ns{iface="Access",quantile="90"} 17600
+upf_jitter_ns{iface="Access",quantile="95"} 17600
+upf_jitter_ns{iface="Access",quantile="99"} 17600
+upf_jitter_ns{iface="Access",quantile="99.9"} 17600
+upf_jitter_ns{iface="Access",quantile="99.99"} 17600
+upf_jitter_ns{iface="Access",quantile="99.999"} 17600
+upf_jitter_ns{iface="Access",quantile="99.9999"} 17600
+upf_jitter_ns{iface="Access",quantile="100"} 17600
+upf_jitter_ns_sum{iface="Access"} 46400
+upf_jitter_ns_count{iface="Access"} 144
+upf_jitter_ns{iface="Core",quantile="50"} 41000
+upf_jitter_ns{iface="Core",quantile="75"} 47900
+upf_jitter_ns{iface="Core",quantile="90"} 47900
+upf_jitter_ns{iface="Core",quantile="95"} 47900
+upf_jitter_ns{iface="Core",quantile="99"} 47900
+upf_jitter_ns{iface="Core",quantile="99.9"} 47900
+upf_jitter_ns{iface="Core",quantile="99.99"} 47900
+upf_jitter_ns{iface="Core",quantile="99.999"} 47900
+upf_jitter_ns{iface="Core",quantile="99.9999"} 47900
+upf_jitter_ns{iface="Core",quantile="100"} 47900
+upf_jitter_ns_sum{iface="Core"} 103700
+upf_jitter_ns_count{iface="Core"} 144
+# HELP upf_latency_ns Shows the packet processing latency percentiles in UPF
+# TYPE upf_latency_ns summary
+upf_latency_ns{iface="Access",quantile="50"} 6000
+upf_latency_ns{iface="Access",quantile="75"} 9500
+upf_latency_ns{iface="Access",quantile="90"} 21300
+upf_latency_ns{iface="Access",quantile="95"} 21900
+upf_latency_ns{iface="Access",quantile="99"} 28200
+upf_latency_ns{iface="Access",quantile="99.9"} 28200
+upf_latency_ns{iface="Access",quantile="99.99"} 28200
+upf_latency_ns{iface="Access",quantile="99.999"} 28200
+upf_latency_ns{iface="Access",quantile="99.9999"} 28200
+upf_latency_ns{iface="Access",quantile="100"} 28200
+upf_latency_ns_sum{iface="Access"} 1.2882e+06
+upf_latency_ns_count{iface="Access"} 144
+upf_latency_ns{iface="Core",quantile="50"} 7100
+upf_latency_ns{iface="Core",quantile="75"} 12700
+upf_latency_ns{iface="Core",quantile="90"} 50100
+upf_latency_ns{iface="Core",quantile="95"} 53700
+upf_latency_ns{iface="Core",quantile="99"} 57900
+upf_latency_ns{iface="Core",quantile="99.9"} 58400
+upf_latency_ns{iface="Core",quantile="99.99"} 58400
+upf_latency_ns{iface="Core",quantile="99.999"} 58400
+upf_latency_ns{iface="Core",quantile="99.9999"} 58400
+upf_latency_ns{iface="Core",quantile="100"} 58400
+upf_latency_ns_sum{iface="Core"} 2.0878e+06
+upf_latency_ns_count{iface="Core"} 144
+# HELP upf_packets_count Shows the number of packets received by the UPF port
+# TYPE upf_packets_count counter
+upf_packets_count{dir="rx",iface="Access"} 4.169415e+06
+upf_packets_count{dir="rx",iface="Core"} 4.169266e+06
+upf_packets_count{dir="tx",iface="Access"} 4.046873e+06
+upf_packets_count{dir="tx",iface="Core"} 4.046873e+06
+# HELP upf_slice_bytes_total Bytes the UPF matched for the slice's PDU sessions before QoS (downlink without GTP-U encapsulation), from the flow-measure modules
+# TYPE upf_slice_bytes_total counter
+upf_slice_bytes_total{direction="downlink",snssai="1-010203"} 3.6421713e+08
+upf_slice_bytes_total{direction="uplink",snssai="1-010203"} 3.6421713e+08
+# HELP upf_slice_packets_total Packets the UPF matched for the slice's PDU sessions before QoS, from the flow-measure modules
+# TYPE upf_slice_packets_total counter
+upf_slice_packets_total{direction="downlink",snssai="1-010203"} 4.046857e+06
+upf_slice_packets_total{direction="uplink",snssai="1-010203"} 4.046857e+06

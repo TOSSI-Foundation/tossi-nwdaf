@@ -1,0 +1,7 @@
+{
+  "rlc_metrics": [
+    {"drb_id": 1, "du_id": 0, "rx": {"num_lost_pdus": 0, "num_malformed_pdus": 0, "num_pdu_bytes": 100, "num_pdus": 1, "num_sdu_bytes": 90, "num_sdus": 1},
+     "tx": {"max_pdu_latency_ns": 1000, "num_discard_failures": 0, "num_discarded_sdus": 0, "num_dropped_sdus": 0, "num_sdu_bytes": 90, "num_sdus": 1, "sum_pdu_latency_ns": 1000, "sum_sdu_latency_us": 10}}
+  ],
+  "timestamp": "2026-11-16T10:00:05.200"
+}

@@ -75,7 +75,7 @@ func newTestClient(t *testing.T, srv *httptest.Server, token string) *Client {
 	return c
 }
 
-func TestClientListDecodesTheLabShape(t *testing.T) {
+func TestClientListDecodesTheRecordedShape(t *testing.T) {
 	api := &apiServer{status: http.StatusOK, body: fixture(t)}
 	srv := httptest.NewTLSServer(api)
 	defer srv.Close()
@@ -224,9 +224,9 @@ func TestNewClientValidates(t *testing.T) {
 }
 
 func TestInCluster(t *testing.T) {
-	t.Setenv("KUBERNETES_SERVICE_HOST", "10.43.0.1")
+	t.Setenv("KUBERNETES_SERVICE_HOST", "198.51.100.1")
 	t.Setenv("KUBERNETES_SERVICE_PORT", "443")
-	if got, err := InClusterServer(); err != nil || got != "https://10.43.0.1:443" {
+	if got, err := InClusterServer(); err != nil || got != "https://198.51.100.1:443" {
 		t.Errorf("InClusterServer() = %q, %v", got, err)
 	}
 	t.Setenv("KUBERNETES_SERVICE_HOST", "")

@@ -1,0 +1,12 @@
+{
+  "du": {
+    "du_high": {
+      "mac": {
+        "dl": [
+          {"average_latency_us": 12.5, "cpu_usage_percent": 2.5, "max_latency_us": 80.0, "min_latency_us": 4.0, "pci": 1}
+        ]
+      }
+    }
+  },
+  "timestamp": "2026-11-16T10:00:05.123"
+}

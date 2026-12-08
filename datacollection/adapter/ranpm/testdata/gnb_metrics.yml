@@ -1,0 +1,14 @@
+# The metrics section of an OCUDU gNB configuration: the keys GNBReportPeriod reads.
+metrics:
+  enable_json: true
+  layers:
+    enable_sched: true
+    enable_mac: true
+    enable_rlc: true
+    enable_pdcp: true
+    enable_rrc: true
+    enable_ngap: true
+  periodicity:
+    du_report_period: 1000
+    cu_cp_report_period: 1000
+    cu_up_report_period: 1000

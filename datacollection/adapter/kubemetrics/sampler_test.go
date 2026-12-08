@@ -123,7 +123,7 @@ func mustPoll(t *testing.T, s *Sampler) {
 
 func approx(a, b float64) bool { return math.Abs(a-b) <= 1e-9*math.Max(1, math.Abs(b)) }
 
-func TestSamplerMapsTheLabPods(t *testing.T) {
+func TestSamplerMapsTheRecordedPods(t *testing.T) {
 	clk := clock.NewManual(t0)
 	rec := newCountRecorder()
 	s := newTestSampler(&fakeLister{list: labList(t)}, labInventory, rec, clk)
@@ -448,7 +448,7 @@ func TestHostMatches(t *testing.T) {
 		{"https://smf.aether-5gc:29502", true},
 		{"https://smf.other-ns.svc.cluster.local:29502", false},
 		{"https://smf-2:29502", false},
-		{"https://10.42.0.95:29502", false}, // pod IPs never match
+		{"https://192.0.2.95:29502", false}, // pod IPs never match
 		{"https://[fd00::1]:29502", false},
 		{"::not a url", false},
 		{"", false},

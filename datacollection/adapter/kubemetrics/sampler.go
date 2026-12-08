@@ -115,7 +115,7 @@ func (s *Sampler) Run(ctx context.Context) {
 		}
 		// A failed poll is counted and logged by Poll; the loop just tries again.
 		if err := s.Poll(ctx); err != nil {
-			logger.TelemetryLog.Debugw("Resource metrics poll", "error", err)
+			logger.TelemetryLog.Debugf("resource metrics poll: %v", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -137,9 +137,9 @@ func (s *Sampler) Poll(ctx context.Context) error {
 		s.mu.Lock()
 		// Warn once per outage, not on every poll.
 		if s.lastErr == nil {
-			logger.TelemetryLog.Warnw("Resource metrics could not be read", "error", err)
+			logger.TelemetryLog.Warnf("resource metrics: %v", err)
 		} else {
-			logger.TelemetryLog.Debugw("Resource metrics could not be read", "error", err)
+			logger.TelemetryLog.Debugf("resource metrics: %v", err)
 		}
 		s.lastErr = err
 		s.mu.Unlock()
@@ -157,7 +157,7 @@ func (s *Sampler) Poll(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.lastErr != nil {
-		logger.TelemetryLog.Infow("Resource metrics readable again", "pods", len(list.Items))
+		logger.TelemetryLog.Infof("resource metrics: reading again (%d pods)", len(list.Items))
 	}
 	s.lastSuccess, s.lastErr = now, nil
 	for _, w := range s.o.Workloads {

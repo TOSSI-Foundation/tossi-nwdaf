@@ -1,0 +1,65 @@
+{
+  "cu-cp": {
+    "id": "srs-cu-cp",
+    "ngaps": {
+      "ngap": [
+        {
+          "amf_name": "amf",
+          "connected": true,
+          "paging_measurement": {
+            "nof_cn_initiated_paging_requests": 4
+          },
+          "pdu_session_management": {
+            "nof_pdu_sessions_failed_to_setup": {
+              "radio_network-unspecified": 0
+            },
+            "nof_pdu_sessions_requested_to_setup": 2,
+            "nof_pdu_sessions_successfully_setup": 2,
+            "s-nssai": "(sst=1 sd=1)"
+          },
+          "supported_plmns": "[ 00101, ]"
+        }
+      ],
+      "nof_handover_preparations_requested": 0,
+      "nof_successful_handover_preparations": 0
+    },
+    "rrcs": {
+      "du": [
+        {
+          "gnb_du_id": 0,
+          "rrc_connection_establishment": {
+            "attempted_rrc_connection_establishments": {
+              "emergency": 0, "high_prio_access": 0, "mcs_prio_access": 0, "mo_data": 1, "mo_sig": 2,
+              "mo_sms": 0, "mo_video_call": 0, "mo_voice_call": 0, "mps_prio_access": 0, "mt_access": 0, "unknown": 0
+            },
+            "successful_rrc_connection_establishments": {
+              "emergency": 0, "high_prio_access": 0, "mcs_prio_access": 0, "mo_data": 1, "mo_sig": 2,
+              "mo_sms": 0, "mo_video_call": 0, "mo_voice_call": 0, "mps_prio_access": 0, "mt_access": 0, "unknown": 0
+            }
+          },
+          "rrc_connection_number": {
+            "max_nof_inactive_rrc_connections": 0,
+            "max_nof_rrc_connections": 2,
+            "mean_nof_inactive_rrc_connections": 0,
+            "mean_nof_rrc_connections": 2
+          },
+          "rrc_connection_reestablishment": {
+            "attempted_rrc_connection_reestablishments": 0,
+            "successful_rrc_connection_reestablishments_with_ue_context": 0,
+            "successful_rrc_connection_reestablishments_without_ue_context": 0
+          },
+          "rrc_connection_resume": {
+            "attempted_rrc_connection_resumes": {"emergency": 0, "mo_data": 0, "unknown": 0},
+            "attempted_rrc_connection_resumes_followed_by_rrc_setup": {"emergency": 0, "mo_data": 0, "unknown": 0},
+            "rrc_connection_resumes_followed_by_network_release": {"emergency": 0, "mo_data": 0, "unknown": 0},
+            "successful_rrc_connection_resumes": {"emergency": 0, "mo_data": 0, "unknown": 0},
+            "successful_rrc_connection_resumes_with_fallback": {"emergency": 0, "mo_data": 0, "unknown": 0}
+          }
+        }
+      ],
+      "nof_handover_executions_requested": 0,
+      "nof_successful_handover_executions": 0
+    }
+  },
+  "timestamp": "2026-11-16T10:00:05.456"
+}
