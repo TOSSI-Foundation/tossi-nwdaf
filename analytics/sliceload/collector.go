@@ -359,7 +359,8 @@ func (c *Collector) create(ctx context.Context, t *tracker) {
 	}
 	if err != nil {
 		c.failLocked(t, now, err)
-		logger.ConsumerLog.Warnw("Slice load: SMF subscription failed, retrying", "smf", root, "slice", slice, "retry_in", t.backoff, "error", err)
+		logger.ConsumerLog.Warnf("slice load: subscription to SMF %s for S-NSSAI %s failed, retrying in %s: %v",
+			root, slice, t.backoff, err)
 		return
 	}
 	t.uri, t.state, t.since, t.backoff = created.URI, active, now, 0
@@ -370,7 +371,7 @@ func (c *Collector) create(ctx context.Context, t *tracker) {
 	}
 	t.next = renewAt(now, t.expiry)
 	c.gaugeLocked()
-	logger.ConsumerLog.Infow("Slice load: subscribed at the SMF", "smf", root, "slice", slice, "until", t.expiry.Format(time.RFC3339))
+	logger.ConsumerLog.Infof("slice load: subscribed to SMF %s for S-NSSAI %s until %s", root, slice, t.expiry.Format(time.RFC3339))
 }
 
 func hasUnserved(created *consumer.SmfCreated) bool {
@@ -433,14 +434,15 @@ func (c *Collector) renew(ctx context.Context, t *tracker) (restart bool) {
 	default:
 		// Try again before it expires; at expiry it is recreated.
 		t.next = now.Add(min(c.o.RetryInitial, t.expiry.Sub(now)/2))
-		logger.ConsumerLog.Warnw("Slice load: renewal at the SMF failed", "smf", t.apiRoot, "error", err)
+		logger.ConsumerLog.Warnf("slice load: renewal at SMF %s failed: %v", t.apiRoot, err)
 	}
 	return false
 }
 
 // restartLocked forgets a subscription the SMF has ended; it is recreated at once.
 func (c *Collector) restartLocked(t *tracker, now time.Time, why string) {
-	logger.ConsumerLog.Infow("Slice load: SMF subscription ended, subscribing again", "smf", t.apiRoot, "slice", Key(c.o.Slices[t.slice].Snssai), "why", why)
+	logger.ConsumerLog.Infof("slice load: subscription at SMF %s for S-NSSAI %s %s; subscribing again",
+		t.apiRoot, Key(c.o.Slices[t.slice].Snssai), why)
 	delete(c.byCorr, t.corrID)
 	t.corrID, t.uri, t.state, t.next, t.backoff = "", "", waiting, now, 0
 	t.sessions, t.inconsistent = 0, false
@@ -474,7 +476,7 @@ func (c *Collector) unsubscribe(t *tracker, why string) {
 	if uri == "" {
 		return
 	}
-	logger.ConsumerLog.Infow("Slice load: unsubscribing at the SMF", "smf", t.apiRoot, "why", why)
+	logger.ConsumerLog.Infof("slice load: unsubscribing at SMF %s (%s)", t.apiRoot, why)
 	c.unsubscribeURI(uri)
 }
 
@@ -485,7 +487,7 @@ func (c *Collector) unsubscribeURI(uri string) {
 	ctx, cancel := context.WithTimeout(context.Background(), c.o.RequestTimeout)
 	defer cancel()
 	if _, err := c.o.SMF.SmfUnsubscribe(ctx, uri); err != nil {
-		logger.ConsumerLog.Warnw("Slice load: unsubscribe failed, the SMF ends the subscription at its expiry", "uri", uri, "error", err)
+		logger.ConsumerLog.Warnf("slice load: unsubscribe %s failed (the SMF ends it at expiry): %v", uri, err)
 	}
 }
 

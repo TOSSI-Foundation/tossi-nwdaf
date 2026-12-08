@@ -6,15 +6,22 @@
 package sliceload
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"sort"
 	"strings"
 
 	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics/forecast"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/problem"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/observation"
 )
+
+// InputSessions names the input of every slice analytics in their provenance: the active PDU
+// sessions of the slice, from the SMFs' Event Exposure.
+const InputSessions = "slice.pdu_sessions.active"
 
 // Source is what the engine reads (Collector implements it).
 type Source interface {
@@ -23,8 +30,11 @@ type Source interface {
 }
 
 // Engine computes SLICE_LOAD_LEVEL (Nnwdaf_EventsSubscription) / LOAD_LEVEL_INFORMATION
-// (Nnwdaf_AnalyticsInfo).
-type Engine struct{ src Source }
+// (Nnwdaf_AnalyticsInfo): statistics (Compute) and, with WithPredictor, predictions (predict.go).
+type Engine struct {
+	src       Source
+	predictor *forecast.Predictor
+}
 
 // NewEngine returns the engine over src.
 func NewEngine(src Source) *Engine { return &Engine{src: src} }
@@ -38,10 +48,78 @@ func (e *Engine) Filters() []string {
 	return []string{"snssaia", "anySlice", "loadLevelThreshold"}
 }
 
+// attrSnssaia is the EventSubscription attribute naming the slices of SLICE_LOAD_LEVEL.
+const attrSnssaia = "snssaia"
+
+// MandatoryIEs implements analytics.MandatoryIEs (TS 29.520 V18.15.0 clause 4.2.2.2.2,
+// SLICE_LOAD_LEVEL: the slices, by "snssaia" in the Rel-18 YAML, or "anySlice"; the threshold of a
+// threshold-based event).
+func (e *Engine) MandatoryIEs(periodic bool) []string {
+	if periodic {
+		return []string{attrSnssaia, attrAnySlice}
+	}
+	return []string{attrSnssaia, attrAnySlice, "loadLevelThreshold"}
+}
+
 // EventFilters: the slice target attributes of an AnalyticsInfo event-filter (EventFilter
 // snssais, anySlice).
 func (e *Engine) EventFilters() []string {
 	return []string{"snssais", "anySlice"}
+}
+
+// The slice selector is mandatory (TS 23.288 V18.13.0 clause 6.3.1: the consumer "shall
+// indicate in the request or subscription: ... Analytics Filter Information: S-NSSAI"; TS 29.520
+// EventSubscription and EventFilter NOTE 1: "either information about slice(s) identified by
+// 'snssais', or 'anySlice' set to 'true' shall be included"). A request without one is refused,
+// not answered for every slice.
+
+// sliceSelector reports whether attrs name the slices: a non-empty list under listAttr, or
+// anySlice true. A value of the wrong JSON type is refused.
+func sliceSelector(attrs map[string]json.RawMessage, listAttr string) (named bool, bad []gen.InvalidParam) {
+	if v, ok := attrs[listAttr]; ok {
+		var l []gen.Snssai
+		switch {
+		case json.Unmarshal(v, &l) != nil:
+			bad = append(bad, problem.Param(listAttr, "not a list of S-NSSAIs"))
+		case len(l) == 0:
+			bad = append(bad, problem.Param(listAttr, "an empty list names no slice (minItems 1)"))
+		default:
+			named = true
+		}
+	}
+	if v, ok := attrs[attrAnySlice]; ok {
+		var b bool
+		if json.Unmarshal(v, &b) != nil {
+			bad = append(bad, problem.Param(attrAnySlice, "not a boolean"))
+		} else if b {
+			named = true
+		}
+	}
+	return named, bad
+}
+
+// MissingSelector implements analytics.SelectorChecker (AnalyticsInfo event-filter).
+func (e *Engine) MissingSelector(attrs map[string]json.RawMessage) []gen.InvalidParam {
+	if named, _ := sliceSelector(attrs, "snssais"); named {
+		return nil
+	}
+	return []gen.InvalidParam{problem.Param("", "snssais or anySlice=true is required for LOAD_LEVEL_INFORMATION")}
+}
+
+// CheckEventFilter implements analytics.Checker: values of the wrong type or an empty snssais.
+func (e *Engine) CheckEventFilter(attrs map[string]json.RawMessage) []gen.InvalidParam {
+	_, bad := sliceSelector(attrs, "snssais")
+	return bad
+}
+
+// CheckSubscription implements analytics.Checker for an EventSubscription: snssaia or
+// anySlice=true is mandatory (400 MANDATORY_IE_MISSING without).
+func (e *Engine) CheckSubscription(attrs map[string]json.RawMessage, _ bool) (bad, missing []gen.InvalidParam) {
+	named, bad := sliceSelector(attrs, "snssaia")
+	if !named && len(bad) == 0 {
+		missing = append(missing, problem.Param("snssaia", "snssaia or anySlice=true is required for SLICE_LOAD_LEVEL"))
+	}
+	return bad, missing
 }
 
 // sliceStat is one configured slice's samples in a window and their statistics.
@@ -100,7 +178,7 @@ func windowStats(src Source, q analytics.Query) ([]sliceStat, bool) {
 func (st sliceStat) provenance() analytics.Provenance {
 	ss := st.samples
 	p := analytics.Provenance{
-		Subject: Key(st.slice.Snssai), Input: "slice.pdu_sessions.active", Collector: CollectorName, Basis: observation.Basis3GPP,
+		Subject: Key(st.slice.Snssai), Input: InputSessions, Collector: CollectorName, Basis: observation.Basis3GPP,
 		Samples: len(ss), From: ss[0].At, To: ss[len(ss)-1].At, Note: fmt.Sprintf("mean %.3f (peak %d) active PDU sessions of the configured capacity %d = %.3f%%",
 			st.mean, st.peak, st.slice.Capacity, st.share),
 	}

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -123,8 +124,10 @@ func TestNsiChecks(t *testing.T) {
 		filter string
 		want   []string
 	}{
-		"ok":                {`{"nsiIdInfos": [{"snssai": {"sst": 1}}], "listOfAnaSubsets": ["NUM_OF_PDU_SESS_ESTBL"]}`, nil},
-		"no filter":         {"", []string{""}},
+		"ok": {`{"nsiIdInfos": [{"snssai": {"sst": 1}}], "listOfAnaSubsets": ["NUM_OF_PDU_SESS_ESTBL"]}`, nil},
+		// The missing selector is MissingSelector's (TS 29.500 MANDATORY_QUERY_PARAM_*), not a
+		// wrong value of an optional parameter.
+		"no filter":         {"", nil},
 		"nsiIds and no sst": {`{"nsiIdInfos": [{"nsiIds": ["x"]}]}`, []string{"nsiIdInfos/0/snssai", "nsiIdInfos/0/nsiIds"}},
 		"exceed":            {`{"anySlice": true, "listOfAnaSubsets": ["EXCEED_LOAD_LEVEL_THR_IND"]}`, []string{"listOfAnaSubsets/0"}},
 	} {
@@ -146,5 +149,72 @@ func TestNsiChecks(t *testing.T) {
 	}
 	if _, missing = e.CheckSubscription(attrs(`{"anySlice": false}`), false); len(missing) != 1 || missing[0].Param != "nsiIdInfos" {
 		t.Errorf("no slice: missing %v", params(missing))
+	}
+	// The event-filter selector: nsiIdInfos or anySlice=true.
+	for name, tc := range map[string]struct {
+		filter  string
+		missing bool
+	}{
+		"none": {"", true}, "empty": {`{}`, true}, "anySlice false": {`{"anySlice": false}`, true},
+		"anySlice true": {`{"anySlice": true}`, false}, "nsiIdInfos": {`{"nsiIdInfos": [{"snssai": {"sst": 1}}]}`, false},
+	} {
+		var m map[string]json.RawMessage
+		if tc.filter != "" {
+			m = attrs(tc.filter)
+		}
+		if got := len(e.MissingSelector(m)) > 0; got != tc.missing {
+			t.Errorf("selector %s: missing %v, want %v", name, got, tc.missing)
+		}
+	}
+}
+
+// TestSliceSelector: SLICE_LOAD_LEVEL / LOAD_LEVEL_INFORMATION must name the slices (TS 23.288
+// V18.13.0 clause 6.3.1; TS 29.520 EventFilter and EventSubscription NOTE 1): snssais (snssaia in
+// a subscription) or anySlice=true; an empty list or a wrong type is a wrong value.
+func TestSliceSelector(t *testing.T) {
+	attrs := func(s string) map[string]json.RawMessage {
+		var m map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(s), &m); err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	e := NewEngine(fixedSource{})
+	for name, tc := range map[string]struct {
+		filter           string
+		missing, invalid bool
+	}{
+		"none":           {"", true, false},
+		"empty":          {`{}`, true, false},
+		"anySlice false": {`{"anySlice": false}`, true, false},
+		"anySlice true":  {`{"anySlice": true}`, false, false},
+		"snssais":        {`{"snssais": [{"sst": 1, "sd": "010203"}]}`, false, false},
+		"both":           {`{"snssais": [{"sst": 1}], "anySlice": true}`, false, false},
+		"empty snssais":  {`{"snssais": []}`, true, true},
+		"snssais object": {`{"snssais": {"sst": 1}}`, true, true},
+		"anySlice text":  {`{"anySlice": "yes"}`, true, true},
+	} {
+		var m map[string]json.RawMessage
+		if tc.filter != "" {
+			m = attrs(tc.filter)
+		}
+		if got := len(e.MissingSelector(m)) > 0; got != tc.missing {
+			t.Errorf("event-filter %s: missing %v, want %v", name, got, tc.missing)
+		}
+		if got := len(e.CheckEventFilter(m)) > 0; got != tc.invalid {
+			t.Errorf("event-filter %s: invalid %v, want %v", name, got, tc.invalid)
+		}
+		sub := strings.ReplaceAll(tc.filter, "snssais", "snssaia")
+		var sm map[string]json.RawMessage
+		if sub != "" {
+			sm = attrs(sub)
+		}
+		bad, missing := e.CheckSubscription(sm, true)
+		if (len(bad) > 0) != tc.invalid || (len(missing) > 0) != (tc.missing && !tc.invalid) {
+			t.Errorf("subscription %s: bad %v missing %v", name, bad, missing)
+		}
+		if len(missing) > 0 && missing[0].Param != "snssaia" {
+			t.Errorf("subscription %s: missing names %q, want snssaia", name, missing[0].Param)
+		}
 	}
 }

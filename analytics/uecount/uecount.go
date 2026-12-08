@@ -7,13 +7,15 @@
 // AMFs report it: Namf_EventExposure UES_IN_AREA_REPORT with an S-NSSAI area (TS 23.288 Table
 // 6.3.2-1, "Number of UEs served by the AMF ... per S-NSSAI"). It holds, per slice, the latest
 // number each AMF reported and the series of their sum, within a retention period: the input of
-// numOfUes (NSI_LOAD_LEVEL) and NUM_OF_UE (NETWORK_PERFORMANCE), whose engines are not decided yet.
+// numOfUes (NSI_LOAD_LEVEL). It keeps the same per tracking area, from UES_IN_AREA_REPORT with a
+// TAI area (TS 23.288 Table 6.6.2-2): the input of NUM_OF_UE (NETWORK_PERFORMANCE).
 //
-// Counts only (D-ALL-7 P1): the reports carry no UE identity, and nothing here is stored.
+// Counts only: the reports carry no UE identity, and nothing here is stored.
 package uecount
 
 import (
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -71,6 +73,34 @@ func (c *Counter) ObserveUesInArea(producer string, slice gen.Snssai, n int, at 
 	c.append(key, at)
 }
 
+// taPrefix marks the keys of tracking areas (slice keys never contain "|").
+const taPrefix = "tai|"
+
+// TAIKey is the key of a tracking area: MCC-MNC-TAC, the TAC in lower case ("001-01-000001").
+func TAIKey(t gen.Tai) string {
+	return t.PlmnId.Mcc + "-" + t.PlmnId.Mnc + "-" + strings.ToLower(t.Tac)
+}
+
+// ObserveUesInTA records that the AMF producer reported n UEs in the tracking area tai.
+func (c *Counter) ObserveUesInTA(producer string, tai gen.Tai, n int, at time.Time) {
+	if at.IsZero() {
+		at = c.clock.Now()
+	}
+	key := taPrefix + TAIKey(tai)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.latest[key] == nil {
+		c.latest[key] = map[string]int{}
+	}
+	c.latest[key][producer] = n
+	c.append(key, at)
+}
+
+// TASamples is Samples for the tracking area of key (TAIKey).
+func (c *Counter) TASamples(key string, from, to time.Time) []Sample {
+	return c.samples(taPrefix+key, from, to)
+}
+
 // Forget drops what the AMF producer reported: it left (its subscription is GONE).
 func (c *Counter) Forget(producer string) {
 	now := c.clock.Now()
@@ -101,7 +131,7 @@ func (c *Counter) append(key string, at time.Time) {
 		s = s[1:]
 	}
 	c.series[key] = s
-	if c.recorder != nil {
+	if c.recorder != nil && !strings.HasPrefix(key, taPrefix) {
 		c.recorder.SetSliceRegisteredUEs(key, sum)
 	}
 }
@@ -120,9 +150,13 @@ func (c *Counter) Current(slice gen.Snssai) (int, bool) {
 // Samples returns the sums in effect over [from, to]: the one in effect at from (if any), then
 // each change up to to, oldest first.
 func (c *Counter) Samples(slice gen.Snssai, from, to time.Time) []Sample {
+	return c.samples(sliceload.Key(slice), from, to)
+}
+
+func (c *Counter) samples(key string, from, to time.Time) []Sample {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	s := c.series[sliceload.Key(slice)]
+	s := c.series[key]
 	start := 0
 	for i, x := range s {
 		if !x.At.After(from) {

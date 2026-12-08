@@ -363,3 +363,43 @@ func TestLoadOnlyTypeAndUsageAboveBudget(t *testing.T) {
 		t.Errorf("provenance does not flag the usage above the budget: %+v", r.Provenance)
 	}
 }
+
+// A status observed in under 0.5 % of the discoveries rounds to 0, which a SamplingRatio
+// (TS 29.571: 1..100) cannot carry: it is reported as 1, taken from the largest share.
+func TestStatusSharesNeverZero(t *testing.T) {
+	for _, c := range []struct {
+		reg, susp, undisc int
+		want              [3]*int
+	}{
+		{299, 1, 0, [3]*int{ptr(99), ptr(1), nil}},
+		{998, 1, 1, [3]*int{ptr(98), ptr(1), ptr(1)}},
+		{1, 999, 0, [3]*int{ptr(1), ptr(99), nil}},
+	} {
+		var ss []nrfload.StatusSample
+		for range c.reg {
+			ss = append(ss, nrfload.StatusSample{At: t0, Status: gen.NFStatusREGISTERED})
+		}
+		for range c.susp {
+			ss = append(ss, nrfload.StatusSample{At: t0, Status: gen.NFStatusSUSPENDED})
+		}
+		for range c.undisc {
+			ss = append(ss, nrfload.StatusSample{At: t0, Status: gen.NFStatusUNDISCOVERABLE})
+		}
+		got := statusShares(ss)
+		sum := 0
+		for i, p := range []*int{got.StatusRegistered, got.StatusUnregistered, got.StatusUndiscoverable} {
+			if (p == nil) != (c.want[i] == nil) || (p != nil && *p != *c.want[i]) {
+				t.Errorf("%d/%d/%d share %d: got %v, want %v", c.reg, c.susp, c.undisc, i, p, c.want[i])
+			}
+			if p != nil {
+				if *p < 1 || *p > 100 {
+					t.Errorf("%d/%d/%d share %d = %d: outside SamplingRatio 1..100", c.reg, c.susp, c.undisc, i, *p)
+				}
+				sum += *p
+			}
+		}
+		if sum != 100 {
+			t.Errorf("%d/%d/%d: shares add up to %d", c.reg, c.susp, c.undisc, sum)
+		}
+	}
+}

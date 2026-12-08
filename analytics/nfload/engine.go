@@ -20,19 +20,23 @@
 //     the NF type (analytics.nfLoad.assigned), standing in for TS 23.288's "usage of assigned
 //     resources". Not clamped: usage above the budget is reported above 100 and flagged in
 //     the provenance. Left out when no budget is configured or no sample exists.
-//   - nfStorageUsage, nfLoadAvgInAoi, snssai, confidence: never set (no input; statistics).
+//   - nfStorageUsage, nfLoadAvgInAoi, snssai: never set (no input). confidence: predictions
+//     only (predict.go).
 package nfload
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"sort"
 	"time"
 
 	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/analytics/forecast"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/datacollection/adapter/kubemetrics"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/datacollection/adapter/nrfload"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/models/gen"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/problem"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/observation"
 )
 
@@ -60,6 +64,8 @@ type Engine struct {
 	nrf       NRFSource
 	resources ResourceSource // may be nil (resource metrics disabled)
 	assigned  map[string]Assigned
+	predictor *forecast.Predictor // nil: statistics only (predict.go)
+	now       func() time.Time
 }
 
 // New returns the engine. resources may be nil; assigned maps NF types to their assigned
@@ -71,9 +77,43 @@ func New(nrf NRFSource, resources ResourceSource, assigned map[string]Assigned) 
 func (e *Engine) Event() gen.NwdafEvent { return gen.NwdafEventNFLOAD }
 func (e *Engine) EventID() gen.EventId  { return gen.EventIdNFLOAD }
 
-// Filters: the NF target attributes, and the thresholds of a subscription.
+const (
+	attrTgtUe         = "tgtUe"
+	attrNfLoadLvlThds = "nfLoadLvlThds"
+)
+
+// Filters: the target UEs and the NF target attributes, and the thresholds of a subscription.
 func (e *Engine) Filters() []string {
-	return []string{"nfTypes", "nfInstanceIds", "nfSetIds", "nfLoadLvlThds"}
+	return []string{attrTgtUe, "nfTypes", "nfInstanceIds", "nfSetIds", attrNfLoadLvlThds}
+}
+
+// MandatoryIEs implements analytics.MandatoryIEs (TS 29.520 V18.15.0 clause 4.2.2.2.2, NF_LOAD:
+// "tgtUe"; "nfLoadLvlThds" for a threshold-based event).
+func (e *Engine) MandatoryIEs(periodic bool) []string {
+	if periodic {
+		return []string{attrTgtUe}
+	}
+	return []string{attrTgtUe, attrNfLoadLvlThds}
+}
+
+// CheckEventFilter implements analytics.Checker. The AnalyticsInfo event-filter of NF_LOAD has no
+// value this engine refuses beyond its attribute list; its tgt-ue is checked by the producer.
+func (e *Engine) CheckEventFilter(map[string]json.RawMessage) []gen.InvalidParam { return nil }
+
+// CheckSubscription implements analytics.Checker: "tgtUe" is required for NF_LOAD (TS 29.520
+// V18.15.0 clause 4.2.2.2.2: "shall provide ... identification of target UE(s) ... by "supis" or
+// "anyUe" attribute set to "true" in the "tgtUe" attribute"), and only anyUe=true is served (no
+// UE-level analytics). The thresholds are checked by the subscription plan.
+func (e *Engine) CheckSubscription(attrs map[string]json.RawMessage, _ bool) (bad, missing []gen.InvalidParam) {
+	raw, ok := attrs[attrTgtUe]
+	if !ok {
+		return nil, []gen.InvalidParam{problem.Param(attrTgtUe, "required for NF_LOAD (anyUe=true)")}
+	}
+	var tgt map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &tgt); err != nil || len(tgt) != 1 || string(tgt["anyUe"]) != "true" {
+		bad = append(bad, problem.Param(attrTgtUe, "only anyUe=true is supported: UE-level analytics are not provided"))
+	}
+	return bad, nil
 }
 
 // EventFilters: the NF target attributes of an AnalyticsInfo event-filter (EventFilter has no
@@ -294,7 +334,7 @@ func statusShares(samples []nrfload.StatusSample) *gen.NfStatus {
 			counts[1]++
 		}
 	}
-	shares := largestRemainder(counts[:], len(samples))
+	shares := atLeastOne(counts[:], largestRemainder(counts[:], len(samples)))
 	st := &gen.NfStatus{}
 	if counts[0] > 0 {
 		v := shares[0]
@@ -334,6 +374,27 @@ func largestRemainder(counts []int, total int) []int {
 		sum++
 	}
 	return out
+}
+
+// atLeastOne raises to 1 every share of a status that was observed but rounded to 0, taking the
+// point from the largest share, so the shares still add up to 100. Each status* attribute is a
+// SamplingRatio (TS 29.571: integer 1..100): a status that occurred is reported as at least 1,
+// not as the invalid 0 and not dropped.
+func atLeastOne(counts, shares []int) []int {
+	for i, c := range counts {
+		if c == 0 || shares[i] > 0 {
+			continue
+		}
+		largest := 0
+		for j := range shares {
+			if shares[j] > shares[largest] {
+				largest = j
+			}
+		}
+		shares[largest]--
+		shares[i] = 1
+	}
+	return shares
 }
 
 // meanMax returns the mean and maximum of the values and the union of their quality flags.

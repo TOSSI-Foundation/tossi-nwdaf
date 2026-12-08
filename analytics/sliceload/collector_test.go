@@ -23,19 +23,22 @@ import (
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/client"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/interop"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/sbi/problem"
+	"github.com/TOSSI-Foundation/tossi-nwdaf/internal/testids"
 	"github.com/TOSSI-Foundation/tossi-nwdaf/logger"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 )
 
+// testSUPI is a synthetic test identity (internal/testids): the tests check it never leaves the
+// collector.
+var testSUPI = testids.SUPI(901)
+
 var t0 = time.Date(2026, 10, 24, 15, 0, 0, 0, time.UTC)
 
 const (
-	smf1 = "http://10.0.0.21:29502"
-	smf2 = "http://10.0.0.22:29502"
-	// A test identity: the tests check it never leaves the collector.
-	testSUPI = "imsi-001019999999901"
-	smfType  = "SMF"
+	smf1    = "http://10.0.0.21:29502"
+	smf2    = "http://10.0.0.22:29502"
+	smfType = "SMF"
 )
 
 func sd(s string) *string { return &s }
@@ -470,7 +473,7 @@ func TestNoSUPIOutsideTheCollector(t *testing.T) {
 	for k := range f.rec.events {
 		all.WriteString(k)
 	}
-	if strings.Contains(all.String(), "001019999999901") {
+	if strings.Contains(all.String(), testSUPI[len("imsi-"):]) {
 		t.Errorf("the SUPI left the collector:\n%s", all.String())
 	}
 	if logs.Len() == 0 {

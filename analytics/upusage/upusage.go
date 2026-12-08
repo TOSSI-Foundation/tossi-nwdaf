@@ -6,7 +6,7 @@
 // Package upusage aggregates the user-plane usage the UPFs report (Nupf_EventExposure
 // USER_DATA_USAGE_MEASURES, per PDU session) into per-slice figures, in memory only: volumes
 // and packets per direction (counters), and the throughput and number of sessions of each UPF's
-// latest reporting period, summed over the UPFs (gauges). No UE identity reaches it (D-ALL-7 P1):
+// latest reporting period, summed over the UPFs (gauges). No UE identity reaches it:
 // the data collection passes the slice, the period and the counts of each session report.
 package upusage
 
