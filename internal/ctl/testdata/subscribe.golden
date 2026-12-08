@@ -1,7 +1,7 @@
 HTTP 400 Bad Request
 Content-Type: application/problem+json
 {
-  "cause": "MANDATORY_IE_INCORRECT",
+  "cause": "UNSPECIFIED_MSG_FAILURE",
   "detail": "the requested analytics events are not supported by this NWDAF",
   "invalidParams": [
     {

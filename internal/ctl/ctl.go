@@ -56,7 +56,7 @@ const (
 	analyticsInfo      = "/nnwdaf-analyticsinfo/v1/analytics"
 )
 
-const usage = `nwdafctl: an NF service consumer of the NWDAF (plan step S14)
+const usage = `nwdafctl: an NF service consumer of the NWDAF
 
 Usage: nwdafctl [global flags] <command> [flags] [arguments]
 
