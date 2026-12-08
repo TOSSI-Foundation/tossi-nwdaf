@@ -4,7 +4,7 @@
 #
 # Runs the real TossiCore NRF, isolated on loopback, for `make realnrf-test`:
 #   scripts/realnrf.sh start | stop
-# The NRF is the TossiCore image docker.io/adityagairola23/nrf:3.1.3-fe7e619-tossi, pinned by digest. It
+# The NRF is the TossiCore image ghcr.io/omec-project/5gc-nrf:rel-3.1.2, pinned by digest. It
 # must already be in the local Docker image store; it is never pulled (docker pull it once, or
 # export it from a cluster's containerd with ctr images export and docker load it). It runs
 # with --network host but binds 127.0.0.1 only, with its own throw-away one-member replica set
@@ -12,7 +12,7 @@
 # mongosh in PATH.
 set -euo pipefail
 
-NRF_IMAGE="docker.io/adityagairola23/nrf:3.1.3-fe7e619-tossi"
+NRF_IMAGE="ghcr.io/omec-project/5gc-nrf@sha256:b8896e2f07b3ded63ed5e275563e7d4d82941501c5b20c828f31c10612929620"
 NRF_PORT="${REALNRF_PORT:-29610}"
 MONGO_PORT="${REALNRF_MONGO_PORT:-27317}"
 WORK="${REALNRF_DIR:-${TMPDIR:-/tmp}/nwdaf-realnrf}"

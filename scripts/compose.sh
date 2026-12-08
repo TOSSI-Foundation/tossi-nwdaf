@@ -5,13 +5,13 @@
 # Runs the compose suite stack (test/compose/compose.yaml) for `make compose-test`:
 #   scripts/compose.sh up | down | logs <service> | kill <service> | stop <service> |
 #                      start <service> | restart <service>
-# The images come from the environment (S15_AMF_IMAGE, S15_SMF_IMAGE, S15_NWDAF_IMAGE) and
+# The images come from the environment (COMPOSE_AMF_IMAGE, COMPOSE_SMF_IMAGE, COMPOSE_NWDAF_IMAGE) and
 # must be in the local Docker store: nothing is pulled. `down` saves every service log in
-# $S15_EVIDENCE (default build/compose-s15). Needs sudo for docker, as the image builds do.
+# $COMPOSE_LOG_DIR (default build/compose-logs). Needs sudo for docker, as the image builds do.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-DC=(sudo --preserve-env=S15_AMF_IMAGE,S15_SMF_IMAGE,S15_NWDAF_IMAGE docker compose -f test/compose/compose.yaml)
-EVIDENCE="${S15_EVIDENCE:-build/compose-s15}"
+DC=(sudo --preserve-env=COMPOSE_AMF_IMAGE,COMPOSE_SMF_IMAGE,COMPOSE_NWDAF_IMAGE docker compose -f test/compose/compose.yaml)
+LOGDIR="${COMPOSE_LOG_DIR:-build/compose-logs}"
 
 case "${1:-}" in
 up)
@@ -19,12 +19,12 @@ up)
 	"${DC[@]}" ps
 	;;
 down)
-	mkdir -p "$EVIDENCE"
+	mkdir -p "$LOGDIR"
 	for s in mongo nrf amf smf nwdaf; do
-		"${DC[@]}" logs --no-color --timestamps "$s" >"$EVIDENCE/$s.log" 2>&1 || true
+		"${DC[@]}" logs --no-color --timestamps "$s" >"$LOGDIR/$s.log" 2>&1 || true
 	done
 	"${DC[@]}" down -v --timeout 30
-	echo "stopped; logs in $EVIDENCE"
+	echo "stopped; logs in $LOGDIR"
 	;;
 logs) "${DC[@]}" logs --no-color --timestamps "${2:?service}" ;;
 kill) "${DC[@]}" kill -s SIGKILL "${2:?service}" ;;

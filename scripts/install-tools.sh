@@ -6,7 +6,7 @@
 # Every download is verified against a pinned SHA-256 (or the publisher's checksum file).
 #
 #   Go            -> $TOOLS_PREFIX/sdk/go         (same version as the TossiCore builder image)
-#   golangci-lint -> $TOOLS_PREFIX/bin            (same version as TossiCore CI)
+#   golangci-lint -> $TOOLS_PREFIX/bin            (2.15.0: 2.13.2, the TossiCore CI version, cannot read Go 1.27.4 packages)
 #   hadolint      -> $TOOLS_PREFIX/bin
 #   reuse         -> $TOOLS_PREFIX/venvs/reuse    (Python venv), linked into $TOOLS_PREFIX/bin
 #   helm          -> $TOOLS_PREFIX/bin            (same version as Aether OnRamp, vars/main.yml)
@@ -18,11 +18,11 @@
 set -euo pipefail
 
 TOOLS_PREFIX="${TOOLS_PREFIX:-$HOME/.local}"
-CACHE_DIR="${CACHE_DIR:-$HOME/.cache/tossi-nwdaf-tools}"
+CACHE_DIR="${CACHE_DIR:-$HOME/.cache/sdcore-nwdaf-tools}"
 
-GO_VERSION="1.27.1"
-GO_SHA256_LINUX_AMD64="63d339f0da5ab53635a56f2490a7984dfe12dfcff22ad749f63edaf590168445"
-GOLANGCI_LINT_VERSION="2.13.2"
+GO_VERSION="1.27.4"
+GO_SHA256_LINUX_AMD64="7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840"
+GOLANGCI_LINT_VERSION="2.15.0"
 HADOLINT_VERSION="2.14.0"
 REUSE_VERSION="6.2.0"
 # Helm: the get.helm.sh .sha256sum file and the GitHub release notes give the same digest.

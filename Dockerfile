@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 #
-# Image layout follows the TossiCore network function images (tossi-amf/Dockerfile):
+# Image layout follows the TossiCore network function images (omec-project/amf/Dockerfile):
 # the same digest-pinned Go builder and Alpine runtime, OCI labels, the binary in
 # /usr/local/bin, no ENTRYPOINT (the Helm chart runs "nwdaf -cfg <file>").
 #
@@ -12,18 +12,16 @@
 #   - vendored Go modules (go mod vendor), as the TossiCore Makefiles do.
 # The 3GPP YAMLs themselves are excluded from the build context (.dockerignore).
 
-FROM golang:1.27.1-bookworm@sha256:69a7b9788769bec032d238959b61854e9ae87f57be9029ec04e9885fabf99195 AS builder
+FROM golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea AS builder
 
 WORKDIR $GOPATH/src/nwdaf
 COPY . .
 ARG MAKEFLAGS
-# the version and build the NF's TossiCore start line names (set by the image build)
-ARG TOSSI_LDFLAGS
 # GOTOOLCHAIN=local: never download another Go toolchain; GOFLAGS=-mod=vendor and
 # GOPROXY=off: build only from the vendored modules.
 RUN test -f internal/models/gen/models.gen.go || { echo "generated 3GPP types missing: run 'make docker-build'" >&2; exit 1; } && \
     test -d vendor || { echo "vendor/ missing: run 'make docker-build'" >&2; exit 1; } && \
-    GOTOOLCHAIN=local GOFLAGS=-mod=vendor GOPROXY=off make binary GO_LDFLAGS="-X main.version=$(cat VERSION) $TOSSI_LDFLAGS"
+    GOTOOLCHAIN=local GOFLAGS=-mod=vendor GOPROXY=off make binary
 
 FROM alpine:3.24@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6 AS nwdaf
 

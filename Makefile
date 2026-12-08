@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 #
-# Targets follow the TossiCore NF Makefiles (e.g. tossi-amf), plus the
+# Targets follow the TossiCore NF Makefiles (e.g. omec-project/amf), plus the
 # 3GPP API fetch / code-generation / contract-test targets this NF needs.
 
 PROJECT_NAME             := nwdaf
@@ -58,6 +58,9 @@ verify-apis: ## Re-verify the fetched YAMLs against the manifest
 
 generate: fetch-apis ## Bundle the selected 3GPP schemas and generate Go types (build artifact)
 	go generate ./internal/models/...
+
+sdcore-fixtures: ## Regenerate test/fixtures/sdcore from omec-project/openapi v2.2.5 models
+	go -C test/fixtures/sdcore/generator run . ..
 
 ## ---- Build ----------------------------------------------------------------
 
@@ -118,7 +121,7 @@ unit-test: generate | $(COVERAGE_DIR) ## Run unit tests with the race detector a
 	go -C tools test -race ./...
 
 contract-test: generate ## Run contract tests (3GPP schemas, TossiCore compatibility)
-	go test -race -count=1 ./test/contract/... ./test/corecompat/...
+	go test -race -count=1 ./test/contract/... ./test/sdcorecompat/...
 
 fake-peer-test: generate ## Run tests against in-process fake peers (fake NRF); not TossiCore interop
 	go test -race -count=1 ./test/fakepeer/...
@@ -129,14 +132,24 @@ integration-test: generate ## Run integration tests (loopback listeners, TLS, bi
 # The MongoDB store against throw-away user-level mongod processes on 127.0.0.1, with data in
 # a temporary directory (never a shared replica set). Needs mongod in PATH or NWDAF_TEST_MONGOD.
 # The failover and recovery tests (failover_ and recovery_mongo_test.go) take about 25 minutes.
+# MTLF_PY: the Python the MTLF tests run with, with mtlf/requirements.txt and pytest installed
+# (default build/mtlf-venv: python3 -m venv build/mtlf-venv, then pip install from that venv).
+MTLF_PY ?= $(CURDIR)/build/mtlf-venv/bin/python
+
+mtlf-test: ## Run the MTLF (Python) tests (the golden files are checked by the Go tests, not regenerated)
+	cd mtlf && $(MTLF_PY) -m pytest -p no:cacheprovider tests
+
+mtlf-interop-test: generate ## Run the MLModelMonitor procedure between the NWDAF service and the real MTLF consumer (needs MTLF_PY)
+	MTLF_PY=$(MTLF_PY) go test -race -count=1 -v -timeout 5m -tags 'integration mtlfinterop' -run MTLFMonitorInterop ./test/integration/
+
 mongo-test: generate ## Run the MongoDB store tests against a temporary local replica set
 	go test -race -count=1 -timeout 60m -tags mongo ./internal/store/mongo/... ./test/mongoinit/...
 
-# Interoperability with the real TossiCore NRF image (docker.io/adityagairola23/nrf:3.1.3-fe7e619-tossi,
+# Interoperability with the real TossiCore NRF image (ghcr.io/omec-project/5gc-nrf:rel-3.1.2,
 # pinned by digest in scripts/realnrf.sh), run on 127.0.0.1 with its own throw-away replica
 # set. Needs sudo docker, mongod, mongosh, and the image in the local Docker store; nothing is
 # pulled and no cluster is touched. Includes the NRF status-subscription tests (orphan
-# subscriptions, discovery-only mode; about 15 min); set NWDAF_OI14_EVIDENCE=<dir> to keep
+# subscriptions, discovery-only mode; about 15 min); set NWDAF_REALNRF_OUT_DIR=<dir> to keep
 # their raw mongosh dumps and NWDAF process logs.
 REALNRF_ENV = NWDAF_REAL_NRF=http://127.0.0.1:29610 NWDAF_REAL_NRF_MONGO='mongodb://127.0.0.1:27317/?replicaSet=rsnrf'
 realnrf-test: generate ## Run the NRF interoperability tests against the real TossiCore NRF image on loopback
@@ -146,23 +159,28 @@ realnrf-test: generate ## Run the NRF interoperability tests against the real To
 
 # Compose suite: test/compose/compose.yaml with the real TossiCore NRF image, the
 # TossiCore AMF and SMF images with the Event Exposure changes, MongoDB and the NWDAF image, all in
-# the local Docker store (nothing is pulled). Set S15_AMF_IMAGE, S15_SMF_IMAGE and
-# S15_NWDAF_IMAGE; S15_EVIDENCE keeps the container logs (default build/compose-s15).
-S15_ENV = NWDAF_S15_NRF=http://127.0.0.1:29710 NWDAF_S15_METRICS=http://127.0.0.1:29789 \
-	NWDAF_S15_SMF=http://127.0.0.1:29702 NWDAF_S15_MONGO='mongodb://127.0.0.1:27417/?directConnection=true'
-compose-test: generate ## Run the compose suite (needs sudo docker and the S15_*_IMAGE images)
+# the local Docker store (nothing is pulled). Set COMPOSE_AMF_IMAGE, COMPOSE_SMF_IMAGE and
+# COMPOSE_NWDAF_IMAGE; COMPOSE_LOG_DIR keeps the container logs (default build/compose-logs).
+COMPOSE_ENV = NWDAF_COMPOSE_NRF=http://127.0.0.1:29710 NWDAF_COMPOSE_METRICS=http://127.0.0.1:29789 \
+	NWDAF_COMPOSE_SMF=http://127.0.0.1:29702 NWDAF_COMPOSE_MONGO='mongodb://127.0.0.1:27417/?directConnection=true'
+compose-test: generate ## Run the compose suite (needs sudo docker and the COMPOSE_*_IMAGE images)
 	scripts/compose.sh up || { scripts/compose.sh down; exit 1; }
-	$(S15_ENV) go test -count=1 -v -timeout 30m -tags 'integration compose' -run S15 ./test/integration/; \
+	$(COMPOSE_ENV) go test -count=1 -v -timeout 30m -tags 'integration compose' -run '^TestCompose$$' ./test/integration/; \
 		status=$$?; scripts/compose.sh down; exit $$status
+
+sdcore-decode-test: generate ## Decode the NWDAF's NRF requests with the TossiCore NRF's own model library
+	cd test/sdcoredecode && go test -count=1 ./...
 
 ## ---- Code quality -----------------------------------------------------------
 
 fmt: ## Format Go code
 	go fmt $(GO_PACKAGES)
 
-lint: generate ## Run golangci-lint
-	golangci-lint run --build-tags integration,mongo,realnrf,compose $(GO_PACKAGES)
+lint: generate ## Run golangci-lint (scripts/install-tools.sh version)
+	golangci-lint run --build-tags integration,mongo,realnrf,compose,mtlfinterop $(GO_PACKAGES)
 	cd tools && golangci-lint run --config ../.golangci.yml ./...
+	cd test/fixtures/sdcore/generator && golangci-lint run --config ../../../../.golangci.yml ./...
+	cd test/sdcoredecode && golangci-lint run --config ../../.golangci.yml ./...
 
 check-reuse: ## Check REUSE / SPDX compliance
 	reuse lint
@@ -183,4 +201,4 @@ env: ## Show build environment
 	@echo "DOCKER_IMAGENAME=$(DOCKER_IMAGENAME)"
 	@go version
 
-.PHONY: binary docker-build docker-push docker-clean hadolint help fetch-apis verify-apis generate build all test unit-test contract-test fake-peer-test integration-test mongo-test realnrf-test compose-test fmt lint check-reuse check clean print-version env
+.PHONY: binary docker-build docker-push docker-clean hadolint sdcore-fixtures help fetch-apis verify-apis generate build all test unit-test contract-test fake-peer-test integration-test mongo-test realnrf-test mtlf-test mtlf-interop-test compose-test sdcore-decode-test fmt lint check-reuse check clean print-version env
